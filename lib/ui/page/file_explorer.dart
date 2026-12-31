@@ -12,6 +12,7 @@ import 'package:GitSync/ui/dialog/create_file.dart' as CreateFileDialog;
 import 'package:GitSync/ui/dialog/diff_view.dart' as DiffViewDialog;
 import 'package:GitSync/ui/dialog/rename_file_folder.dart' as RenameFileFolderDialog;
 import 'package:GitSync/ui/dialog/confirm_delete_file_folder.dart' as ConfirmDeleteFileFolderDialog;
+import 'package:GitSync/ui/editor/editor_theme.dart';
 import 'package:GitSync/ui/page/code_editor.dart';
 import 'package:extended_text/extended_text.dart';
 import 'package:file_manager/file_manager.dart';
@@ -564,7 +565,7 @@ class FileExplorerState extends State<FileExplorer> with WidgetsBindingObserver 
                 ValueListenableBuilder<String?>(
                   valueListenable: openFilePathNotifier,
                   builder: (context, openFile, _) => openFile != null
-                      ? const SizedBox.shrink()
+                      ? const EditorThemeButton()
                       : ValueListenableBuilder(
                           valueListenable: heldPathsNotifier,
                           builder: (context, heldPaths, child) => ValueListenableBuilder(

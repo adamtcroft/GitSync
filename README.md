@@ -177,3 +177,17 @@ If you'd like to know what's still untranslated for a given locale, see [`untran
 
 - [flutter_rust_bridge](https://github.com/fzyzcjy/flutter_rust_bridge)
 - [git2-rs](https://github.com/rust-lang/git2-rs)
+
+### Today's planner widget
+
+On Android, add **Today's planner** from the launcher widget picker. Choose the
+shared Planner folder when prompted. The default is `/storage/emulated/0/Git/Documents/Planner`.
+GitSync needs file access to read and save pages in that folder.
+
+Scroll the widget to read the daily page. Tap **Edit** or a line to open the
+full page editor, then tap **Save**. The editor checks whether the file changed
+since it was opened and keeps the draft if it detects a conflict. **Refresh**
+reads the file again, and **Folder** changes the folder for that widget.
+
+Saving updates the local file. Use the repository's normal GitSync settings
+to sync it with the remote. The widget also refreshes periodically.

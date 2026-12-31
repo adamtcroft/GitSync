@@ -22,7 +22,7 @@
     </queries>
 
     <application
-        android:label="@string/app_name"
+        android:label="${gitSyncAppLabel}"
         android:enableOnBackInvokedCallback="false"
         android:name="${applicationName}"
         android:requestLegacyExternalStorage="true"
@@ -109,6 +109,38 @@
         <service
             android:name="id.flutter.flutter_background_service.BackgroundService"
         />
+        <activity
+            android:name=".planner.PlannerEditorActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".planner.PlannerWidgetConfig"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".planner.PlannerWidget"
+            android:exported="true"
+            android:label="Today's planner">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/planner_widget_info" />
+        </receiver>
+        <service
+            android:name=".planner.PlannerRowsService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" /> 
         <receiver android:name=".widget.ForceSyncWidgetReceiver" android:exported="true" android:label="Sync Now">
             <intent-filter>

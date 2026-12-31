@@ -1,0 +1,14 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="20dp" android:focusableInTouchMode="true">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Planner folder" android:textSize="22sp" android:textStyle="bold" />
+    <EditText android:id="@+id/planner_root" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:inputType="textUri" android:singleLine="true" />
+    <TextView android:id="@+id/planner_config_status" android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+    <Button android:id="@+id/planner_access" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:text="Allow file access" />
+    <Button android:id="@+id/planner_config_save" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:text="Save widget" />
+</LinearLayout>

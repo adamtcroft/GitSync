@@ -27,6 +27,7 @@ enum StorageKey<T> {
   repoman_defaultAuthorEmail<String>(name: "defaultAuthorEmail", defaultValue: ""),
   repoman_defaultPostFooter<String>(name: "defaultPostFooter", defaultValue: defaultPostFooter),
   repoman_defaultRemote<String>(name: "defaultRemote", defaultValue: "origin"),
+  repoman_editorTheme<String>(name: "editorTheme", defaultValue: "followApp"),
   repoman_editorLineWrap<bool>(name: "editorLineWrap", defaultValue: true),
   repoman_disableMmap<bool>(name: "disableMmap", defaultValue: false),
   repoman_showEditorExperimentalNotice<bool>(name: "showEditorExperimentalNotice", defaultValue: true),

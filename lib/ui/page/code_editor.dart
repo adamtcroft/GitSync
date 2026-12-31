@@ -12,6 +12,7 @@ import 'package:GitSync/providers/riverpod_providers.dart';
 import 'package:GitSync/ui/component/button_setting.dart';
 import 'package:GitSync/ui/component/code_line_number_render_object.dart';
 import 'package:GitSync/ui/dialog/info_dialog.dart' as InfoDialog;
+import 'package:GitSync/ui/editor/editor_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -246,6 +247,7 @@ class _CodeEditor extends State<CodeEditor> {
                   style: TextStyle(fontSize: textLG, color: context.colours.primaryLight, fontWeight: FontWeight.bold),
                 ),
               ),
+              if (widget.type == EditorType.DEFAULT) const EditorThemeButton(),
               if (widget.paths.length > 1)
                 Row(
                   children: [
@@ -365,6 +367,8 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver, Si
   final ReEditor.CodeLineEditingController controller = ReEditor.CodeLineEditingController();
   final ScrollController horizontalController = ScrollController();
   ScrollController verticalController = ScrollController();
+  late final ReEditor.CodeScrollController scrollController;
+  late final ContextMenuControllerImpl toolbarController;
   Mmap? writeMmap;
   Map<String, ReEditor.CodeHighlightThemeMode> languages = {};
   bool logsCollapsed = false;
@@ -430,6 +434,8 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver, Si
     }
 
     if (widget.verticalScrollController != null) verticalController = widget.verticalScrollController!;
+    scrollController = ReEditor.CodeScrollController(verticalScroller: verticalController, horizontalScroller: horizontalController);
+    toolbarController = ContextMenuControllerImpl(widget.type != EditorType.DEFAULT);
 
     try {
       _mapFile();
@@ -574,6 +580,8 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver, Si
 
   @override
   Widget build(BuildContext context) {
+    final palette = widget.type == EditorType.DEFAULT ? (ref.watch(editorThemeProvider).valueOrNull ?? EditorTheme.followApp).activePalette : null;
+    final lineNumberStyle = TextStyle(color: palette?.muted, fontSize: textMD, fontFamily: "RobotoMono");
     final showExperimentalNotice = ref.watch(showEditorExperimentalNoticeProvider).valueOrNull ?? true;
 
     return Stack(
@@ -582,7 +590,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver, Si
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.all(cornerRadiusMD),
-            color: widget.type == EditorType.DIFF ? Colors.transparent : context.colours.tertiaryDark,
+            color: widget.type == EditorType.DIFF ? Colors.transparent : palette?.background ?? context.colours.tertiaryDark,
           ),
           margin: widget.type == EditorType.DIFF ? EdgeInsets.zero : EdgeInsets.only(left: spaceSM, right: spaceSM, bottom: spaceLG),
           padding: widget.type == EditorType.DIFF ? EdgeInsets.zero : EdgeInsets.only(right: spaceXS, top: spaceXXXXS),
@@ -591,7 +599,7 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver, Si
               ? Center(child: CircularProgressIndicator(color: context.colours.primaryLight))
               : ReEditor.CodeEditor(
                   controller: controller,
-                  scrollController: ReEditor.CodeScrollController(verticalScroller: verticalController, horizontalScroller: horizontalController),
+                  scrollController: scrollController,
                   wordWrap: editorLineWrap,
                   scrollbarBuilder: (context, child, details) {
                     if (details.direction != AxisDirection.down) {
@@ -616,21 +624,27 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver, Si
                           thickness: spaceXS + (spaceMD - spaceXS) * t,
                           radius: cornerRadiusXS,
                           minThumbLength: spaceLG,
-                          thumbColor: Color.lerp(context.colours.secondaryLight, context.colours.primaryInfo, t),
+                          thumbColor: Color.lerp(palette?.muted ?? context.colours.secondaryLight, palette?.accent ?? context.colours.primaryInfo, t),
                           child: child,
                         );
                       },
                       child: child,
                     );
                   },
-                  chunkAnalyzer: widget.type == EditorType.LOGS ? LogsChunkAnalyzer() : ReEditor.DefaultCodeChunkAnalyzer(),
+                  chunkAnalyzer: widget.type == EditorType.LOGS ? const LogsChunkAnalyzer() : const ReEditor.DefaultCodeChunkAnalyzer(),
                   style: ReEditor.CodeEditorStyle(
-                    textColor: context.colours.tertiaryLight,
+                    textColor: palette?.text ?? context.colours.tertiaryLight,
+                    backgroundColor: palette?.background,
+                    cursorColor: palette?.accent,
+                    cursorLineColor: palette?.currentLine,
+                    selectionColor: palette?.selection,
+                    highlightColor: palette?.selection,
+                    chunkIndicatorColor: palette?.muted,
                     fontSize: textMD,
                     fontFamily: "RobotoMono",
                     codeTheme: ReEditor.CodeHighlightTheme(
                       languages: languages,
-                      theme: {
+                      theme: palette?.syntax ?? {
                         'root': TextStyle(color: context.colours.primaryLight),
                         'comment': TextStyle(color: context.colours.secondaryLight),
                         'quote': TextStyle(color: context.colours.tertiaryInfo),
@@ -689,11 +703,17 @@ class _EditorState extends ConsumerState<Editor> with WidgetsBindingObserver, Si
                   ),
                   readOnly: widget.type == EditorType.LOGS || widget.type == EditorType.DIFF,
                   showCursorWhenReadOnly: true,
-                  toolbarController: ContextMenuControllerImpl(widget.type == EditorType.LOGS || widget.type == EditorType.DIFF),
+                  toolbarController: toolbarController,
                   indicatorBuilder: (context, editingController, chunkController, notifier) {
                     return Row(
                       children: [
-                        if (widget.type == EditorType.DEFAULT) ReEditor.DefaultCodeLineNumber(controller: editingController, notifier: notifier),
+                        if (widget.type == EditorType.DEFAULT)
+                          ReEditor.DefaultCodeLineNumber(
+                            controller: editingController,
+                            notifier: notifier,
+                            textStyle: palette == null ? null : lineNumberStyle,
+                            focusedTextStyle: palette == null ? null : lineNumberStyle.copyWith(color: palette.accent),
+                          ),
                         if (widget.type == EditorType.DIFF && deletionDiffLineNumbers.any((item) => item.isNotEmpty))
                           Padding(
                             padding: EdgeInsets.symmetric(vertical: spaceXXXXS / 2),

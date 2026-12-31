@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#FF20242A" android:padding="16dp"
+    android:focusableInTouchMode="true">
+    <TextView android:id="@+id/planner_filename" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="#FFF1F2F4"
+        android:textSize="20sp" android:textStyle="bold" />
+    <EditText android:id="@+id/planner_text" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:gravity="top|start"
+        android:scrollbars="vertical" android:textColor="#FFF1F2F4" android:textSize="16sp"
+        android:inputType="textMultiLine|textNoSuggestions" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="end">
+        <Button android:id="@+id/planner_close" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="Close" />
+        <Button android:id="@+id/planner_save" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="Save" />
+    </LinearLayout>
+</LinearLayout>
