@@ -28,7 +28,40 @@ object PlannerPages {
     }
 
     fun removeRoot(context: Context, widgetId: Int) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("root_$widgetId").apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("root_$widgetId").remove("anchor_$widgetId").remove("date_$widgetId").apply()
+    }
+
+    fun day(date: Calendar, amount: Int): Calendar = (date.clone() as Calendar).apply {
+        add(Calendar.DAY_OF_MONTH, amount)
+    }
+
+    fun dateKey(date: Calendar): String = format(date, "yyyyMMdd")
+
+    fun dateFromKey(key: String?): Calendar? {
+        if (key == null || !key.matches(Regex("[0-9]{8}"))) return null
+        return try {
+            Calendar.getInstance().apply {
+                clear()
+                isLenient = false
+                set(key.substring(0, 4).toInt(), key.substring(4, 6).toInt() - 1, key.substring(6, 8).toInt())
+                timeInMillis
+            }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    fun selectedDate(context: Context, widgetId: Int, today: Calendar = Calendar.getInstance()): Calendar {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val anchor = prefs.getString("anchor_$widgetId", null)
+        return if (anchor == dateKey(today)) dateFromKey(prefs.getString("date_$widgetId", null)) ?: today else today
+    }
+
+    fun selectDate(context: Context, widgetId: Int, date: Calendar, today: Calendar = Calendar.getInstance()) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("anchor_$widgetId", dateKey(today))
+            .putString("date_$widgetId", dateKey(date)).apply()
     }
 
     fun page(root: String, date: Calendar = Calendar.getInstance()): File {

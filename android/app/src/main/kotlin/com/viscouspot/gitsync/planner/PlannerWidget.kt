@@ -10,13 +10,14 @@ import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
 import com.viscouspot.gitsync.R
-import java.io.File
+import java.util.Calendar
 
 //////////////////////////////////////////////////////////////////////////////
 // Today's planner widget
 //
-// The widget reads the same shared file as the editor. Android refreshes the
-// list periodically, on date changes, and when the user taps Refresh.
+// The widget and editor read the same daily file. Each widget keeps its own
+// selected day until midnight. Android reserves horizontal home-screen swipes,
+// so the widget uses date buttons for navigation.
 //////////////////////////////////////////////////////////////////////////////
 
 class PlannerWidget : AppWidgetProvider() {
@@ -34,6 +35,19 @@ class PlannerWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
+            PREVIOUS, NEXT, TODAY -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+                val today = Calendar.getInstance()
+                val selected = PlannerPages.selectedDate(context, id, today)
+                val date = when (intent.action) {
+                    PREVIOUS -> PlannerPages.day(selected, -1)
+                    NEXT -> PlannerPages.day(selected, 1)
+                    else -> today
+                }
+                PlannerPages.selectDate(context, id, date, today)
+                update(context, AppWidgetManager.getInstance(context), id)
+            }
             REFRESH, Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED -> updateAll(context)
         }
@@ -41,6 +55,10 @@ class PlannerWidget : AppWidgetProvider() {
 
     companion object {
         private const val REFRESH = "com.viscouspot.gitsync.planner.REFRESH"
+        private const val PREVIOUS = "com.viscouspot.gitsync.planner.PREVIOUS"
+        private const val NEXT = "com.viscouspot.gitsync.planner.NEXT"
+        private const val TODAY = "com.viscouspot.gitsync.planner.TODAY"
+        const val EXTRA_DATE = "planner_date"
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -50,7 +68,8 @@ class PlannerWidget : AppWidgetProvider() {
 
         fun update(context: Context, manager: AppWidgetManager, id: Int) {
             val root = PlannerPages.root(context, id)
-            val page = PlannerPages.page(root)
+            val date = PlannerPages.selectedDate(context, id)
+            val page = PlannerPages.page(root, date)
             val appearance = PlannerWidgetAppearance.load(context, id)
             val theme = appearance.theme
             val views = RemoteViews(context.packageName, R.layout.planner_widget)
@@ -61,7 +80,10 @@ class PlannerWidget : AppWidgetProvider() {
             views.setTextColor(R.id.planner_refresh, theme.muted)
             views.setTextColor(R.id.planner_settings, theme.muted)
             views.setTextColor(R.id.planner_status, theme.muted)
-            views.setTextViewText(R.id.planner_date, PlannerPages.label())
+            views.setTextColor(R.id.planner_previous, theme.accent)
+            views.setTextColor(R.id.planner_next, theme.accent)
+            views.setTextColor(R.id.planner_today, theme.muted)
+            views.setTextViewText(R.id.planner_date, PlannerPages.label(date))
             views.setTextViewText(R.id.planner_status, if (page.isFile) "Page is empty or cannot be read." else "Page unavailable. Check the folder or sync.")
             val adapter = Intent(context, PlannerRowsService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -71,12 +93,21 @@ class PlannerWidget : AppWidgetProvider() {
             views.setEmptyView(R.id.planner_rows, R.id.planner_status)
             val edit = Intent(context, PlannerEditorActivity::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                data = Uri.parse("gitsync-planner://edit/$id")
+                putExtra(EXTRA_DATE, PlannerPages.dateKey(date))
+                data = Uri.parse("gitsync-planner://edit/$id/${PlannerPages.dateKey(date)}")
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            for ((view, action) in listOf(R.id.planner_previous to PREVIOUS, R.id.planner_next to NEXT, R.id.planner_today to TODAY)) {
+                val navigate = Intent(context, PlannerWidget::class.java).apply {
+                    this.action = action
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    data = Uri.parse("gitsync-planner://navigate/$id/$action")
+                }
+                views.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, id, navigate, flags))
+            }
             views.setOnClickPendingIntent(R.id.planner_edit, PendingIntent.getActivity(context, id, edit, flags))
             val template = PendingIntent.getActivity(
-                context, id, edit,
+                context, id, Intent(edit).apply { data = Uri.parse("gitsync-planner://row/$id/${PlannerPages.dateKey(date)}") },
                 PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             )
             views.setPendingIntentTemplate(R.id.planner_rows, template)

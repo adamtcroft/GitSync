@@ -4,20 +4,32 @@
     android:background="@drawable/planner_widget_background">
     <TextView android:id="@+id/planner_widget_label" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="Daily planner" android:textColor="#FFC2AA82" android:textSize="12sp" />
-    <TextView android:id="@+id/planner_date" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:textColor="#FFF6F3EA"
-        android:textSize="20sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/planner_previous" android:layout_width="32dp"
+            android:layout_height="wrap_content" android:gravity="center" android:paddingTop="4dp" android:paddingBottom="4dp" android:text="‹"
+            android:contentDescription="Previous day" android:textSize="24sp" />
+        <TextView android:id="@+id/planner_date" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textColor="#FFF6F3EA" android:gravity="center"
+            android:textSize="17sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
+        <TextView android:id="@+id/planner_next" android:layout_width="32dp"
+            android:layout_height="wrap_content" android:gravity="center" android:paddingTop="4dp" android:paddingBottom="4dp" android:text="›"
+            android:contentDescription="Next day" android:textSize="24sp" />
+    </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:paddingTop="8dp" android:paddingBottom="8dp">
         <TextView android:id="@+id/planner_edit" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:padding="8dp" android:text="Edit"
-            android:background="@drawable/planner_widget_chip" android:textColor="#FFFFB51F" android:textSize="14sp" />
+            android:layout_height="wrap_content" android:padding="5dp" android:text="Edit"
+            android:background="@drawable/planner_widget_chip" android:textColor="#FFFFB51F" android:textSize="13sp" />
         <TextView android:id="@+id/planner_refresh" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:padding="8dp" android:text="Refresh"
-            android:textColor="#FFC2AA82" android:textSize="14sp" />
+            android:layout_height="wrap_content" android:padding="5dp" android:text="Refresh"
+            android:textColor="#FFC2AA82" android:textSize="13sp" />
+        <TextView android:id="@+id/planner_today" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:padding="5dp" android:text="Today"
+            android:textColor="#FFC2AA82" android:textSize="13sp" />
         <TextView android:id="@+id/planner_settings" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:padding="8dp" android:text="Settings"
-            android:textColor="#FFC2AA82" android:textSize="14sp" />
+            android:layout_height="wrap_content" android:padding="5dp" android:text="Settings"
+            android:textColor="#FFC2AA82" android:textSize="13sp" />
     </LinearLayout>
     <TextView android:id="@+id/planner_status" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:textColor="#FFC2AA82" android:textSize="14sp" />

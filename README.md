@@ -196,5 +196,12 @@ Black / Red uses a black background with red headings. Settings and the
 full-screen editor use the widget's theme. Their backgrounds stay opaque for
 readability.
 
+Use the arrows to move between days and **Today** to return to the current
+day. The full-screen editor also supports swiping left for the next day and
+right for the previous day. Swipes inside a focused text field remain available
+for editing. Android reserves horizontal home-screen swipes for the launcher,
+so the widget uses the arrows. Each widget returns to today when the date
+changes. The editor asks what to do with unsaved changes before changing days.
+
 Saving updates the local file. Use the repository's normal GitSync settings
 to sync it with the remote. The widget also refreshes periodically.

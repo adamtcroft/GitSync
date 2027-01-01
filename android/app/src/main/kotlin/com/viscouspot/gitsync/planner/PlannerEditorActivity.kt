@@ -13,7 +13,9 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
@@ -23,8 +25,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Locale
+import java.util.Calendar
+import kotlin.math.abs
 
 //////////////////////////////////////////////////////////////////////////////
 // Daily page editor
@@ -35,6 +37,8 @@ import java.util.Locale
 
 class PlannerEditorActivity : Activity() {
     private lateinit var colors: PlannerEditorColors
+    private lateinit var plannerRoot: String
+    private lateinit var selectedDate: Calendar
     private lateinit var page: File
     private lateinit var document: PlannerDocument
     private lateinit var root: LinearLayout
@@ -43,7 +47,12 @@ class PlannerEditorActivity : Activity() {
     private var rawEditor: EditText? = null
     private var original = ""
     private var rawMode = false
-    private var failed = false
+    private var pageError: String? = null
+    private var touchX = 0f
+    private var touchY = 0f
+    private var touchTime = 0L
+    private var swipe = false
+    private var editingTouch = false
 
     private fun dp(value: Int) = PlannerDesign.dp(this, value)
 
@@ -55,26 +64,18 @@ class PlannerEditorActivity : Activity() {
             return
         }
         colors = PlannerEditorColors(PlannerWidgetAppearance.load(this, widgetId).theme)
-        page = savedInstanceState?.getString("page")?.let(::File)
-            ?: PlannerPages.page(PlannerPages.root(this, widgetId))
-        try {
-            if (savedInstanceState?.containsKey("original") == true) {
-                original = savedInstanceState.getString("original").orEmpty()
-                document = PlannerDocument.parse(savedInstanceState.getString("draft").orEmpty())
-                rawMode = savedInstanceState.getBoolean("raw")
-            } else {
-                require(page.isFile) { "Today's page was not found. Check the planner folder and sync." }
-                require(page.length() <= 512 * 1024) { "This page is too large to edit here." }
-                original = page.readText()
-                document = PlannerDocument.parse(original)
-            }
-        } catch (error: Exception) {
-            failed = true
-            AlertDialog.Builder(this).setTitle("Page unavailable")
-                .setMessage(error.message ?: "Could not read the planner page.")
-                .setPositiveButton("Close") { _, _ -> finish() }
-                .setOnCancelListener { finish() }.showWithPlannerColors()
-            return
+        plannerRoot = PlannerPages.root(this, widgetId)
+        selectedDate = PlannerPages.dateFromKey(savedInstanceState?.getString("date"))
+            ?: PlannerPages.dateFromKey(intent.getStringExtra(PlannerWidget.EXTRA_DATE))
+            ?: PlannerPages.selectedDate(this, widgetId)
+        page = PlannerPages.page(plannerRoot, selectedDate)
+        if (savedInstanceState?.containsKey("original") == true) {
+            original = savedInstanceState.getString("original").orEmpty()
+            document = PlannerDocument.parse(savedInstanceState.getString("draft").orEmpty())
+            rawMode = savedInstanceState.getBoolean("raw")
+            pageError = savedInstanceState.getString("error")
+        } else {
+            loadPage()
         }
 
         // On Android 15 and later, content can extend behind the system bars.
@@ -83,6 +84,20 @@ class PlannerEditorActivity : Activity() {
         window.navigationBarColor = colors.page
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         buildShell()
+    }
+
+    private fun loadPage() {
+        page = PlannerPages.page(plannerRoot, selectedDate)
+        pageError = null
+        original = ""
+        try {
+            require(page.isFile) { "No planner page was found for this date. Check the folder or sync." }
+            require(page.length() <= 512 * 1024) { "This page is too large to edit here." }
+            original = page.readText()
+        } catch (error: Exception) {
+            pageError = error.message ?: "Could not read the planner page."
+        }
+        document = PlannerDocument.parse(original)
     }
 
     private fun buildShell() {
@@ -117,6 +132,20 @@ class PlannerEditorActivity : Activity() {
         header.addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(header)
 
+        val dates = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            PlannerDesign.padding(this@PlannerEditorActivity, this, 16, 4)
+        }
+        dates.addView(PlannerDesign.button(this, "‹", colors = colors) { requestDay(-1) }.apply {
+            contentDescription = "Previous day"
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        dates.addView(PlannerDesign.button(this, "Today", colors = colors) { requestDate(Calendar.getInstance()) },
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
+        dates.addView(PlannerDesign.button(this, "›", colors = colors) { requestDay(1) }.apply {
+            contentDescription = "Next day"
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        root.addView(dates)
+
         scroll = ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
@@ -130,22 +159,22 @@ class PlannerEditorActivity : Activity() {
             setBackgroundColor(colors.page)
             PlannerDesign.padding(this@PlannerEditorActivity, this, 16, 10)
         }
-        footer.addView(PlannerDesign.button(this, "Save changes", true, colors) { save() }, LinearLayout.LayoutParams(-1, -2))
-        root.addView(footer)
+        if (pageError == null) {
+            footer.addView(PlannerDesign.button(this, "Save changes", true, colors) { save() }, LinearLayout.LayoutParams(-1, -2))
+            root.addView(footer)
+        }
         root.requestFocus()
     }
 
-    private fun pageDate(): String = try {
-        val input = SimpleDateFormat("MMMMdd_yyyy", Locale.US).apply { isLenient = false }
-        val date = input.parse(page.nameWithoutExtension) ?: throw IllegalArgumentException("Invalid date")
-        SimpleDateFormat("EEEE, MMMM d", Locale.US).format(date)
-    } catch (_: Exception) {
-        page.name
-    }
+    private fun pageDate(): String = PlannerPages.label(selectedDate)
 
     private fun renderBody(focus: PlannerDocument.Part? = null) {
         body.removeAllViews()
         rawEditor = null
+        pageError?.let {
+            body.addView(PlannerDesign.label(this, it, 16f, colors.muted))
+            return
+        }
         if (rawMode) {
             val field = editField(document.render(), "Page text", true) { }
             rawEditor = field
@@ -259,6 +288,69 @@ class PlannerEditorActivity : Activity() {
 
     private fun currentDraft(): String = if (rawMode) rawEditor?.text?.toString() ?: document.render() else document.render()
 
+    private fun requestDay(amount: Int) = requestDate(PlannerPages.day(selectedDate, amount))
+
+    private fun requestDate(date: Calendar) {
+        if (PlannerPages.dateKey(date) == PlannerPages.dateKey(selectedDate)) return
+        fun openDate() {
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(root.windowToken, 0)
+            selectedDate = date
+            loadPage()
+            buildShell()
+        }
+        if (currentDraft() == original) {
+            openDate()
+        } else {
+            AlertDialog.Builder(this).setTitle("Save changes before changing days?")
+                .setNegativeButton("Discard") { _, _ -> openDate() }
+                .setNeutralButton("Cancel", null)
+                .setPositiveButton("Save") { _, _ -> save { openDate() } }.showWithPlannerColors()
+        }
+    }
+
+    // Horizontal swipes change dates. Leave vertical scrolling and gestures in
+    // the focused text field to the editor, including long-press text selection.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchX = event.rawX
+                touchY = event.rawY
+                touchTime = event.eventTime
+                swipe = false
+                val focused = currentFocus as? EditText
+                val location = IntArray(2)
+                focused?.getLocationOnScreen(location)
+                editingTouch = focused != null && touchX >= location[0] && touchX < location[0] + focused.width &&
+                    touchY >= location[1] && touchY < location[1] + focused.height
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = abs(event.rawX - touchX)
+                val dy = abs(event.rawY - touchY)
+                if (!swipe && !editingTouch && event.eventTime - touchTime < ViewConfiguration.getLongPressTimeout() &&
+                    dx > dp(48) && dx > dy * 1.5f) {
+                    swipe = true
+                    val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                }
+                if (swipe) return true
+            }
+            MotionEvent.ACTION_UP -> if (swipe) {
+                val dx = event.rawX - touchX
+                swipe = false
+                if (abs(dx) > dp(48)) requestDay(if (dx < 0) 1 else -1)
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                if (swipe) {
+                    swipe = false
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     private fun switchMode() {
         val draft = currentDraft()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(root.windowToken, 0)
@@ -268,7 +360,7 @@ class PlannerEditorActivity : Activity() {
         buildShell()
     }
 
-    private fun save() {
+    private fun save(onSaved: () -> Unit = { finish() }) {
         try {
             if (!PlannerPageFile.saveIfUnchanged(page, original, currentDraft())) {
                 AlertDialog.Builder(this).setTitle("Page changed")
@@ -276,9 +368,7 @@ class PlannerEditorActivity : Activity() {
                     .setNegativeButton("Keep editing", null)
                     .setPositiveButton("Load latest") { _, _ ->
                         try {
-                            original = page.readText()
-                            document = PlannerDocument.parse(original)
-                            root.removeAllViews()
+                            loadPage()
                             buildShell()
                         } catch (_: Exception) {
                             Toast.makeText(this, "Could not read the page", Toast.LENGTH_LONG).show()
@@ -288,7 +378,7 @@ class PlannerEditorActivity : Activity() {
             }
             PlannerWidget.updateAll(this)
             Toast.makeText(this, "Planner page saved", Toast.LENGTH_SHORT).show()
-            finish()
+            onSaved()
         } catch (error: Exception) {
             AlertDialog.Builder(this).setTitle("Could not save")
                 .setMessage(error.message ?: "Check storage access and try again.")
@@ -300,6 +390,8 @@ class PlannerEditorActivity : Activity() {
         super.onSaveInstanceState(outState)
         if (::page.isInitialized && ::document.isInitialized) {
             outState.putString("page", page.path)
+            outState.putString("date", PlannerPages.dateKey(selectedDate))
+            outState.putString("error", pageError)
             outState.putString("original", original)
             outState.putString("draft", currentDraft())
             outState.putBoolean("raw", rawMode)
@@ -318,7 +410,7 @@ class PlannerEditorActivity : Activity() {
 
     @Deprecated("Uses the platform back button for older Android versions")
     override fun onBackPressed() {
-        if (!failed && ::document.isInitialized && currentDraft() != original) {
+        if (::document.isInitialized && currentDraft() != original) {
             AlertDialog.Builder(this).setTitle("Discard changes?")
                 .setNegativeButton("Keep editing", null)
                 .setPositiveButton("Discard") { _, _ -> finish() }.showWithPlannerColors()

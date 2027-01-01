@@ -34,7 +34,7 @@ private class PlannerRowsFactory(private val context: android.content.Context, p
     override fun getLoadingView(): RemoteViews? = null
 
     private fun load() {
-        val page = PlannerPages.page(PlannerPages.root(context, id))
+        val page = PlannerPages.page(PlannerPages.root(context, id), PlannerPages.selectedDate(context, id))
         lines = try {
             if (page.isFile) page.readLines().filter { it.isNotBlank() && !it.trim().matches(Regex("-{3,}")) }
             else emptyList()
