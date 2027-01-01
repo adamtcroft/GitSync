@@ -103,7 +103,7 @@ class PlannerEditorActivity : Activity() {
             PlannerDesign.padding(this@PlannerEditorActivity, this, 16, 12)
         }
         val heading = PlannerDesign.column(this)
-        heading.addView(PlannerDesign.label(this, "Daily planner", 24f, colors.ink, true))
+        heading.addView(PlannerDesign.label(this, "Daily planner", 24f, colors.heading, true))
         heading.addView(PlannerDesign.label(this, pageDate(), 14f, colors.muted).apply {
             setPadding(0, dp(4), 0, 0)
         })
@@ -160,7 +160,7 @@ class PlannerEditorActivity : Activity() {
             val titleRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             val marker = View(this).apply { background = PlannerDesign.shape(this@PlannerEditorActivity, colors.accent, 3) }
             titleRow.addView(marker, LinearLayout.LayoutParams(dp(4), dp(20)).apply { marginEnd = dp(10) })
-            titleRow.addView(PlannerDesign.label(this, section.title, 18f, colors.ink, true),
+            titleRow.addView(PlannerDesign.label(this, section.title, 18f, colors.heading, true),
                 LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(titleRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 

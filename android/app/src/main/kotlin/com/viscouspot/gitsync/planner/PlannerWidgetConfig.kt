@@ -3,6 +3,7 @@ package com.viscouspot.gitsync.planner
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -54,6 +55,7 @@ class PlannerWidgetConfig : Activity() {
         setupAppearance()
         val root = findViewById<EditText>(R.id.planner_root)
         root.setText(PlannerPages.root(this, widgetId))
+        root.onFocusChangeListener = View.OnFocusChangeListener { _, _ -> styleFolderField() }
         val status = findViewById<TextView>(R.id.planner_config_status)
         val access = findViewById<Button>(R.id.planner_access)
         access.setOnClickListener {
@@ -94,7 +96,9 @@ class PlannerWidgetConfig : Activity() {
                     showAppearance()
                 }
                 themeButtons[theme] = button
-                row.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                row.addView(button, LinearLayout.LayoutParams(
+                    if (pair.size == 1) -1 else 0, -2, if (pair.size == 1) 0f else 1f
+                ).apply {
                     marginEnd = PlannerDesign.dp(this@PlannerWidgetConfig, 6)
                     bottomMargin = PlannerDesign.dp(this@PlannerWidgetConfig, 6)
                 })
@@ -116,21 +120,71 @@ class PlannerWidgetConfig : Activity() {
         showAppearance()
     }
 
+    private fun styleFolderField() {
+        val theme = appearance.theme
+        val colors = PlannerEditorColors(theme)
+        val field = findViewById<EditText>(R.id.planner_root)
+        field.setTextColor(colors.ink)
+        field.setHintTextColor(colors.muted)
+        field.highlightColor = (colors.accent and 0x00FFFFFF) or 0x55000000
+        field.background = PlannerDesign.shape(this, colors.field, 12, if (field.hasFocus()) colors.accent else colors.edge)
+        PlannerDesign.padding(this, field, 14)
+        if (Build.VERSION.SDK_INT >= 29) {
+            field.textCursorDrawable = PlannerDesign.shape(this, colors.accent, 2).apply {
+                setSize(PlannerDesign.dp(this@PlannerWidgetConfig, 2), PlannerDesign.dp(this@PlannerWidgetConfig, 20))
+            }
+        }
+    }
+
     private fun showAppearance() {
         val theme = appearance.theme
+        val colors = PlannerEditorColors(theme)
+        window.statusBarColor = colors.page
+        window.navigationBarColor = colors.page
+        findViewById<View>(R.id.planner_config_root).setBackgroundColor(colors.page)
+        findViewById<TextView>(R.id.planner_config_title).setTextColor(colors.heading)
+        findViewById<TextView>(R.id.planner_appearance_title).setTextColor(colors.heading)
+        findViewById<TextView>(R.id.planner_folder_title).setTextColor(colors.heading)
         for ((option, button) in themeButtons) {
             val selected = option == theme
             button.isSelected = selected
-            button.background = PlannerDesign.shape(this, if (selected) option.background else PlannerDesign.surface,
-                14, if (selected) option.accent else PlannerDesign.edge)
-            button.setTextColor(if (selected) option.accent else PlannerDesign.ink)
+            button.text = if (selected) "✓  ${option.label}" else option.label
+            button.background = PlannerDesign.shape(this, option.background, 14, if (selected) option.accent else option.edge).apply {
+                if (selected) setStroke(PlannerDesign.dp(this@PlannerWidgetConfig, 2), option.accent)
+            }
+            button.setTextColor(if (selected) option.accent else option.ink)
         }
-        findViewById<TextView>(R.id.planner_opacity_label).text = "Background opacity  ${appearance.opacity}%"
+        findViewById<TextView>(R.id.planner_opacity_label).apply {
+            text = "Background opacity  ${appearance.opacity}%"
+            setTextColor(colors.ink)
+        }
+        findViewById<SeekBar>(R.id.planner_opacity).apply {
+            progressTintList = ColorStateList.valueOf(colors.accent)
+            progressBackgroundTintList = ColorStateList.valueOf(colors.edge)
+            thumbTintList = ColorStateList.valueOf(colors.accent)
+        }
+        findViewById<View>(R.id.planner_preview_backdrop).background =
+            PlannerDesign.shape(this, colors.surface, 22, colors.edge)
         val preview = findViewById<LinearLayout>(R.id.planner_preview)
-        preview.background = PlannerDesign.shape(this, theme.translucentBackground(appearance.opacity), 22, theme.edge)
+        preview.background = PlannerDesign.shape(this, theme.translucentBackground(appearance.opacity), 18, theme.edge)
         findViewById<TextView>(R.id.planner_preview_label).setTextColor(theme.muted)
         findViewById<TextView>(R.id.planner_preview_title).setTextColor(theme.accent)
         findViewById<TextView>(R.id.planner_preview_text).setTextColor(theme.ink)
+        findViewById<TextView>(R.id.planner_config_status).setTextColor(colors.accent)
+        styleFolderField()
+        findViewById<Button>(R.id.planner_access).apply {
+            backgroundTintList = null
+            background = PlannerDesign.shape(this@PlannerWidgetConfig, colors.surface, 14, colors.edge)
+            setTextColor(ColorStateList(
+                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+                intArrayOf(colors.muted, colors.ink)
+            ))
+        }
+        findViewById<Button>(R.id.planner_config_save).apply {
+            backgroundTintList = null
+            background = PlannerDesign.shape(this@PlannerWidgetConfig, colors.accent, 14)
+            setTextColor(colors.onAccent)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

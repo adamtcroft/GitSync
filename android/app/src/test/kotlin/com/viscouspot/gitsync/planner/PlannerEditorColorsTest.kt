@@ -12,10 +12,18 @@ import org.junit.Test
 //////////////////////////////////////////////////////////////////////////////
 
 class PlannerEditorColorsTest {
+    @Test fun blackAndRedHasRedHeadingsOnBlack() {
+        val colors = PlannerEditorColors(PlannerWidgetTheme.BLACK_RED)
+        assertEquals(0xFF000000.toInt(), colors.page)
+        assertEquals(colors.accent, colors.heading)
+        assertNotEquals(colors.ink, colors.heading)
+    }
+
     @Test fun editorUsesEachWidgetsColors() {
         for (theme in PlannerWidgetTheme.values()) {
             val colors = PlannerEditorColors(theme)
             assertEquals(theme.background, colors.page)
+            assertEquals(theme.heading, colors.heading)
             assertEquals(theme.ink, colors.ink)
             assertEquals(theme.muted, colors.muted)
             assertEquals(theme.accent, colors.accent)

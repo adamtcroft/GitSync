@@ -56,7 +56,7 @@ class PlannerWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.planner_widget)
             views.setInt(R.id.planner_widget_root, "setBackgroundResource", theme.drawable(appearance.opacity))
             views.setTextColor(R.id.planner_widget_label, theme.muted)
-            views.setTextColor(R.id.planner_date, theme.ink)
+            views.setTextColor(R.id.planner_date, theme.heading)
             views.setTextColor(R.id.planner_edit, theme.accent)
             views.setTextColor(R.id.planner_refresh, theme.muted)
             views.setTextColor(R.id.planner_settings, theme.muted)

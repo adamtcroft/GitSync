@@ -12,17 +12,21 @@ import com.viscouspot.gitsync.R
 //////////////////////////////////////////////////////////////////////////////
 
 enum class PlannerWidgetTheme(val label: String, val background: Int, val edge: Int,
-                              val ink: Int, val muted: Int, val accent: Int, private val backgrounds: IntArray) {
+                              val ink: Int, val muted: Int, val accent: Int, private val backgrounds: IntArray,
+                              val heading: Int = ink) {
     AMBER("Amber", 0xFF1B1308.toInt(), 0xFF51412C.toInt(), 0xFFF6F3EA.toInt(), 0xFFC2AA82.toInt(), 0xFFFFB51F.toInt(),
         intArrayOf(R.drawable.planner_amber_60, R.drawable.planner_amber_70, R.drawable.planner_amber_80, R.drawable.planner_amber_90, R.drawable.planner_amber_100)),
     TEAL("Teal", 0xFF10191A.toInt(), 0xFF34504C.toInt(), 0xFFF0F8F5.toInt(), 0xFFA1C4BE.toInt(), 0xFF5DD6C0.toInt(),
         intArrayOf(R.drawable.planner_teal_60, R.drawable.planner_teal_70, R.drawable.planner_teal_80, R.drawable.planner_teal_90, R.drawable.planner_teal_100)),
     VIOLET("Violet", 0xFF17131C.toInt(), 0xFF493954.toInt(), 0xFFF8F1FC.toInt(), 0xFFC3AED0.toInt(), 0xFFD7A5FF.toInt(),
         intArrayOf(R.drawable.planner_violet_60, R.drawable.planner_violet_70, R.drawable.planner_violet_80, R.drawable.planner_violet_90, R.drawable.planner_violet_100)),
-    RED("Red", 0xFF260C10.toInt(), 0xFF633038.toInt(), 0xFFFFF1F1.toInt(), 0xFFD4A1A8.toInt(), 0xFFFF6575.toInt(),
+    RED("Red", 0xFF2D0610.toInt(), 0xFF76223B.toInt(), 0xFFFFF1F4.toInt(), 0xFFEBA6B5.toInt(), 0xFFFF5C76.toInt(),
         intArrayOf(R.drawable.planner_red_60, R.drawable.planner_red_70, R.drawable.planner_red_80, R.drawable.planner_red_90, R.drawable.planner_red_100)),
-    BLACK("Black", 0xFF000000.toInt(), 0xFF38383B.toInt(), 0xFFF5F5F7.toInt(), 0xFFB8B8BE.toInt(), 0xFFE4E4EA.toInt(),
+    BLACK("Black", 0xFF000000.toInt(), 0xFF353B48.toInt(), 0xFFF4F6FC.toInt(), 0xFFB4C0D3.toInt(), 0xFFB8D2FF.toInt(),
         intArrayOf(R.drawable.planner_black_60, R.drawable.planner_black_70, R.drawable.planner_black_80, R.drawable.planner_black_90, R.drawable.planner_black_100)),
+    BLACK_RED("Black / Red", 0xFF000000.toInt(), 0xFF5E2631.toInt(), 0xFFF6F2F4.toInt(), 0xFFC7ACB4.toInt(), 0xFFFF526C.toInt(),
+        intArrayOf(R.drawable.planner_black_red_60, R.drawable.planner_black_red_70, R.drawable.planner_black_red_80, R.drawable.planner_black_red_90, R.drawable.planner_black_red_100),
+        heading = 0xFFFF526C.toInt()),
     GRAPHITE("Graphite", 0xFF151719.toInt(), 0xFF393D40.toInt(), 0xFFF2F3F4.toInt(), 0xFFB0B7BE.toInt(), 0xFFB3D5FF.toInt(),
         intArrayOf(R.drawable.planner_graphite_60, R.drawable.planner_graphite_70, R.drawable.planner_graphite_80, R.drawable.planner_graphite_90, R.drawable.planner_graphite_100));
 

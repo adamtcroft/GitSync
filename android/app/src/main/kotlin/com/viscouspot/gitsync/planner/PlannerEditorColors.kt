@@ -13,6 +13,7 @@ data class PlannerEditorColors(val theme: PlannerWidgetTheme) {
     val surface = blend(page, theme.edge, 1, 2)
     val field = blend(page, theme.edge, 3, 4)
     val edge = theme.edge
+    val heading = theme.heading
     val ink = theme.ink
     val muted = theme.muted
     val accent = theme.accent
