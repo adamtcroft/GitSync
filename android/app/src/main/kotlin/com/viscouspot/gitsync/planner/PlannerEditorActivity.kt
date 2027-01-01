@@ -38,7 +38,6 @@ import kotlin.math.abs
 class PlannerEditorActivity : Activity() {
     companion object {
         const val EXTRA_ADD_TASK = "planner_add_task"
-        private const val SYNC_REQUEST = 41
     }
 
     private lateinit var colors: PlannerEditorColors
@@ -58,7 +57,6 @@ class PlannerEditorActivity : Activity() {
     private var touchTime = 0L
     private var swipe = false
     private var editingTouch = false
-    private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var taskDialog: AlertDialog? = null
     private var taskInput: EditText? = null
 
@@ -66,7 +64,7 @@ class PlannerEditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
@@ -172,20 +170,10 @@ class PlannerEditorActivity : Activity() {
             setBackgroundColor(colors.page)
             PlannerDesign.padding(this@PlannerEditorActivity, this, 16, 10)
         }
-        val actions = LinearLayout(this)
-        if (pageError == null) {
-            actions.addView(PlannerDesign.button(this, "+ Task", colors = colors) { showAddTask() },
-                LinearLayout.LayoutParams(0, dp(48), 1f))
-        }
-        for ((label, operation) in listOf("Push" to "push", "Pull" to "pull")) {
-            actions.addView(PlannerDesign.button(this, label, colors = colors) { requestSync(operation) },
-                LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
-        }
-        footer.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         if (pageError == null) {
             footer.addView(PlannerDesign.button(this, "Save changes", true, colors) { save() }, LinearLayout.LayoutParams(-1, -2))
+            root.addView(footer)
         }
-        root.addView(footer)
         root.requestFocus()
     }
 
@@ -347,26 +335,6 @@ class PlannerEditorActivity : Activity() {
         dialog.show()
     }
 
-    private fun requestSync(operation: String) {
-        fun openSync() {
-            (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(root.windowToken, 0)
-            startActivityForResult(PlannerSyncRequests.intent(this, widgetId, operation), SYNC_REQUEST)
-        }
-        if (currentDraft() == original) openSync()
-        else AlertDialog.Builder(this).setTitle("Save changes before ${operation}?")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save and continue") { _, _ -> save { openSync() } }.showWithPlannerColors()
-    }
-
-    @Deprecated("Uses the platform activity result for older Android versions")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == SYNC_REQUEST && resultCode == RESULT_OK && currentDraft() == original) {
-            loadPage()
-            buildShell()
-        }
-    }
-
     private fun requestDay(amount: Int) = requestDate(PlannerPages.day(selectedDate, amount))
 
     private fun requestDate(date: Calendar) {
@@ -439,7 +407,7 @@ class PlannerEditorActivity : Activity() {
         buildShell()
     }
 
-    private fun save(onSaved: () -> Unit = {}) {
+    private fun save(onSaved: () -> Unit = { finish() }) {
         try {
             val draft = currentDraft()
             if (!PlannerPageFile.saveIfUnchanged(page, original, draft)) {
