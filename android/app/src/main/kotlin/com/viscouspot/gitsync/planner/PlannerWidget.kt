@@ -79,9 +79,11 @@ class PlannerWidget : AppWidgetProvider() {
             views.setTextColor(R.id.planner_widget_label, theme.muted)
             views.setTextColor(R.id.planner_date, theme.heading)
             views.setTextColor(R.id.planner_status, theme.muted)
+            views.setTextColor(R.id.planner_previous, theme.accent)
+            views.setTextColor(R.id.planner_next, theme.accent)
             for (button in listOf(
-                R.id.planner_previous, R.id.planner_today, R.id.planner_next, R.id.planner_edit,
-                R.id.planner_refresh, R.id.planner_push, R.id.planner_pull, R.id.planner_settings
+                R.id.planner_edit, R.id.planner_refresh, R.id.planner_today,
+                R.id.planner_push, R.id.planner_pull, R.id.planner_settings
             )) {
                 views.setInt(button, "setColorFilter", theme.accent)
             }
