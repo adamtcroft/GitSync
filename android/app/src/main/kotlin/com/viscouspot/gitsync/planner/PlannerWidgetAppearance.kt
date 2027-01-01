@@ -19,6 +19,10 @@ enum class PlannerWidgetTheme(val label: String, val background: Int, val edge: 
         intArrayOf(R.drawable.planner_teal_60, R.drawable.planner_teal_70, R.drawable.planner_teal_80, R.drawable.planner_teal_90, R.drawable.planner_teal_100)),
     VIOLET("Violet", 0xFF17131C.toInt(), 0xFF493954.toInt(), 0xFFF8F1FC.toInt(), 0xFFC3AED0.toInt(), 0xFFD7A5FF.toInt(),
         intArrayOf(R.drawable.planner_violet_60, R.drawable.planner_violet_70, R.drawable.planner_violet_80, R.drawable.planner_violet_90, R.drawable.planner_violet_100)),
+    RED("Red", 0xFF260C10.toInt(), 0xFF633038.toInt(), 0xFFFFF1F1.toInt(), 0xFFD4A1A8.toInt(), 0xFFFF6575.toInt(),
+        intArrayOf(R.drawable.planner_red_60, R.drawable.planner_red_70, R.drawable.planner_red_80, R.drawable.planner_red_90, R.drawable.planner_red_100)),
+    BLACK("Black", 0xFF000000.toInt(), 0xFF38383B.toInt(), 0xFFF5F5F7.toInt(), 0xFFB8B8BE.toInt(), 0xFFE4E4EA.toInt(),
+        intArrayOf(R.drawable.planner_black_60, R.drawable.planner_black_70, R.drawable.planner_black_80, R.drawable.planner_black_90, R.drawable.planner_black_100)),
     GRAPHITE("Graphite", 0xFF151719.toInt(), 0xFF393D40.toInt(), 0xFFF2F3F4.toInt(), 0xFFB0B7BE.toInt(), 0xFFB3D5FF.toInt(),
         intArrayOf(R.drawable.planner_graphite_60, R.drawable.planner_graphite_70, R.drawable.planner_graphite_80, R.drawable.planner_graphite_90, R.drawable.planner_graphite_100));
 
