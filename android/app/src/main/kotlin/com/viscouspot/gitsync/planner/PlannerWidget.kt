@@ -77,7 +77,7 @@ class PlannerWidget : AppWidgetProvider() {
             views.setTextColor(R.id.planner_previous, theme.accent)
             views.setTextColor(R.id.planner_next, theme.accent)
             for (button in listOf(
-                R.id.planner_refresh, R.id.planner_push, R.id.planner_pull, R.id.planner_settings
+                R.id.planner_refresh, R.id.planner_sync, R.id.planner_settings
             )) {
                 views.setInt(button, "setColorFilter", theme.accent)
             }
@@ -108,10 +108,10 @@ class PlannerWidget : AppWidgetProvider() {
                 views.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, id, navigate, flags))
             }
             views.setOnClickPendingIntent(R.id.planner_status, PendingIntent.getActivity(context, id, edit, flags))
-            for ((view, operation) in listOf(R.id.planner_push to "push", R.id.planner_pull to "pull")) {
-                val sync = PlannerSyncRequests.intent(context, id, operation)
-                views.setOnClickPendingIntent(view, PendingIntent.getActivity(context, id, sync, flags))
+            val sync = Intent(context, PlannerSyncReceiver::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             }
+            views.setOnClickPendingIntent(R.id.planner_sync, PendingIntent.getBroadcast(context, id, sync, flags))
             val template = PendingIntent.getActivity(
                 context, id, Intent(edit).apply { data = Uri.parse("gitsync-planner://row/$id/${PlannerPages.dateKey(date)}") },
                 PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)

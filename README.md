@@ -206,8 +206,9 @@ changes. The editor asks what to do with unsaved changes before changing days.
 Add tasks within their sections in the editor. **Save changes** writes the
 local file and closes the editor.
 
-The up arrow opens **Push** and the down arrow opens **Pull**. GitSync
-finds the configured repository that contains the planner folder. Push commits
-and pushes all pending changes in that repository, including changes outside
-the planner. Pull downloads and merges remote changes. Both ask for confirmation.
-The widget shows the last operation's result and refreshes periodically.
+Tap **Pull/Push** (the paired arrows) to sync in the background. Saving a page
+starts the same sync automatically. GitSync pulls remote changes, then commits
+and pushes all pending changes in the configured repository, including files
+outside the planner. You can keep using your phone and check the widget for
+the result. If the pull fails or GitSync detects conflicts, it stops before
+pushing.

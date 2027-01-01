@@ -41,19 +41,51 @@ Future<int?> plannerRepositoryIndex(String folder, List<String> configuredPaths)
   return null;
 }
 
-Future<void> runPlannerRepositoryAction(Uri uri) async {
+//////////////////////////////////////////////////////////////////////////////
+// Background planner sync
+//
+// Android can deliver another save while Git is waiting for the network.
+// Finish each pull and push together before checking the next request token.
+//////////////////////////////////////////////////////////////////////////////
+
+class PlannerSyncQueue {
+  Future<void> _tail = Future.value();
+
+  Future<void> enqueue(Future<void> Function() action) {
+    final next = _tail.then((_) => action());
+    _tail = next.catchError((Object _) {});
+    return next;
+  }
+}
+
+final _queue = PlannerSyncQueue();
+
+Future<void> runPlannerRepositoryAction(Uri uri) => _queue.enqueue(() => _sync(uri));
+
+Future<String> pullThenPush({
+  required Future<bool> Function() hasConflicts,
+  required Future<bool?> Function() pull,
+  required Future<bool?> Function() push,
+}) async {
+  const conflict = 'Resolve conflicts in GitSync before syncing.';
+  if (await hasConflicts()) return conflict;
+  // A false result also means the remote is up to date. Local edits still need uploading.
+  if (await pull() == null) return 'Pull failed. Open GitSync for details.';
+  if (await hasConflicts()) return conflict;
+  if (await push() != true) return 'Push incomplete. Open GitSync for details.';
+  return 'Sync complete';
+}
+
+Future<void> _sync(Uri uri) async {
   final widget = int.tryParse(uri.queryParameters['widget'] ?? '');
   final request = uri.queryParameters['request'];
-  final operation = uri.queryParameters['operation'];
-  if (widget == null || request == null || operation == null) return;
-  // The background receiver can be invoked externally. Only a request created
-  // by the planner's confirmation dialog may operate on a repository.
+  if (widget == null || request == null) return;
   final key = 'planner_sync_request_$widget';
+  final resultKey = 'planner_sync_result_$request';
   if (await HomeWidget.getWidgetData<String>(key) != request ||
-      await HomeWidget.getWidgetData<String>('planner_sync_status_$widget') != 'Working...') return;
-  var result = operation == 'push' ? 'Push failed. Open GitSync for details.' : 'Pull failed. Open GitSync for details.';
+      await HomeWidget.getWidgetData<String>(resultKey) != null) return;
+  var result = 'Sync failed. Open GitSync for details.';
   try {
-    if (operation != 'push' && operation != 'pull') return;
     if (!RustLib.instance.initialized) await RustLib.init();
     await GitManager.initializeLibgit2();
     final names = await repoManager.getStringList(StorageKey.repoman_repoNames);
@@ -66,19 +98,18 @@ Future<void> runPlannerRepositoryAction(Uri uri) async {
     if (index == null) {
       result = 'No configured GitSync repository owns this planner folder.';
     } else {
-      final changed = operation == 'push' ? await GitManager.uploadChanges(index, () {}) : await GitManager.downloadChanges(index, () {});
-      if (changed == true) {
-        result = operation == 'push' ? 'Push complete' : 'Pull complete';
-      } else if (changed == false) {
-        result = operation == 'push' ? 'Nothing pushed. Check GitSync if changes remain.' : 'Pull made no changes or needs attention.';
-      }
+      result = await pullThenPush(
+        hasConflicts: () async => (await GitManager.getConflicting(index, 3)).isNotEmpty,
+        pull: () => GitManager.downloadChanges(index, () {}),
+        push: () => GitManager.uploadChanges(index, () {}),
+      );
     }
   } catch (_) {
     // GitSync records operation errors in its normal log. Avoid putting
     // credentials or remote URLs into the widget's status text.
   } finally {
     if (await HomeWidget.getWidgetData<String>(key) == request) {
-      await HomeWidget.saveWidgetData<String>('planner_sync_status_$widget', result);
+      await HomeWidget.saveWidgetData<String>(resultKey, result);
       await HomeWidget.updateWidget(qualifiedAndroidName: 'com.viscouspot.gitsync.planner.PlannerWidget');
     }
   }

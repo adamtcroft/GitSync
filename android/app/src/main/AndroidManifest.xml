@@ -114,10 +114,7 @@
             android:exported="false"
             android:theme="@style/PlannerTheme"
             android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".planner.PlannerSyncActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <receiver android:name=".planner.PlannerSyncReceiver" android:exported="false" />
         <activity
             android:name=".planner.PlannerWidgetConfig"
             android:exported="true"

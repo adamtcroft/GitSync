@@ -40,6 +40,7 @@ class PlannerEditorActivity : Activity() {
         const val EXTRA_ADD_TASK = "planner_add_task"
     }
 
+    private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private lateinit var colors: PlannerEditorColors
     private lateinit var plannerRoot: String
     private lateinit var selectedDate: Calendar
@@ -64,7 +65,7 @@ class PlannerEditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
@@ -425,7 +426,7 @@ class PlannerEditorActivity : Activity() {
                 return
             }
             original = draft
-            PlannerWidget.updateAll(this)
+            PlannerSyncRequests.enqueue(this, widgetId)
             Toast.makeText(this, "Planner page saved", Toast.LENGTH_SHORT).show()
             onSaved()
         } catch (error: Exception) {
