@@ -31,6 +31,18 @@
             android:layout_height="wrap_content" android:padding="5dp" android:text="Settings"
             android:textColor="#FFC2AA82" android:textSize="13sp" />
     </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/planner_add_task" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:padding="5dp" android:text="+ Task" android:textSize="13sp" />
+        <TextView android:id="@+id/planner_push" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:padding="5dp" android:text="Push" android:textSize="13sp" />
+        <TextView android:id="@+id/planner_pull" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:padding="5dp" android:text="Pull" android:textSize="13sp" />
+        <TextView android:id="@+id/planner_sync_status" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:padding="5dp" android:textSize="12sp" android:visibility="gone"
+            android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
     <TextView android:id="@+id/planner_status" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:textColor="#FFC2AA82" android:textSize="14sp" />
     <ListView android:id="@+id/planner_rows" android:layout_width="match_parent"

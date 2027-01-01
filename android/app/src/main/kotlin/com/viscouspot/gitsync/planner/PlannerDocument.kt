@@ -8,6 +8,19 @@ package com.viscouspot.gitsync.planner
 //////////////////////////////////////////////////////////////////////////////
 
 class PlannerDocument private constructor(val sections: MutableList<Section>) {
+    fun addTask(label: String): Task {
+        val section = sections.firstOrNull { it.title == "Today at a glance" }
+            ?: sections.firstOrNull { it.title == "Freeroam" }
+            ?: run {
+                val last = sections.lastOrNull()
+                if (last != null && !last.render().endsWith("\n") && !last.render().endsWith("\r")) {
+                    last.parts.add(Gap("\n"))
+                }
+                Section("Today at a glance:\n", "Today at a glance").also { sections.add(it) }
+            }
+        return section.addTask().also { it.label = label }
+    }
+
     class Section(var heading: String, val title: String, val parts: MutableList<Part> = mutableListOf()) {
         fun addTask(): Task {
             val task = Task("", "", " ", "", "\n")

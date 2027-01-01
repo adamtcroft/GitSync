@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.view.View
 import android.widget.RemoteViews
 import com.viscouspot.gitsync.R
 import java.util.Calendar
@@ -29,6 +30,7 @@ class PlannerWidget : AppWidgetProvider() {
         ids.forEach {
             PlannerPages.removeRoot(context, it)
             PlannerWidgetAppearance.remove(context, it)
+            PlannerSyncRequests.remove(context, it)
         }
     }
 
@@ -83,6 +85,13 @@ class PlannerWidget : AppWidgetProvider() {
             views.setTextColor(R.id.planner_previous, theme.accent)
             views.setTextColor(R.id.planner_next, theme.accent)
             views.setTextColor(R.id.planner_today, theme.muted)
+            views.setTextColor(R.id.planner_add_task, theme.accent)
+            views.setTextColor(R.id.planner_push, theme.accent)
+            views.setTextColor(R.id.planner_pull, theme.accent)
+            views.setTextColor(R.id.planner_sync_status, theme.muted)
+            val syncStatus = PlannerSyncRequests.status(context, id)
+            views.setTextViewText(R.id.planner_sync_status, syncStatus)
+            views.setViewVisibility(R.id.planner_sync_status, if (syncStatus.isEmpty()) View.GONE else View.VISIBLE)
             views.setTextViewText(R.id.planner_date, PlannerPages.label(date))
             views.setTextViewText(R.id.planner_status, if (page.isFile) "Page is empty or cannot be read." else "Page unavailable. Check the folder or sync.")
             val adapter = Intent(context, PlannerRowsService::class.java).apply {
@@ -106,6 +115,15 @@ class PlannerWidget : AppWidgetProvider() {
                 views.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, id, navigate, flags))
             }
             views.setOnClickPendingIntent(R.id.planner_edit, PendingIntent.getActivity(context, id, edit, flags))
+            val addTask = Intent(edit).apply {
+                putExtra(PlannerEditorActivity.EXTRA_ADD_TASK, true)
+                data = Uri.parse("gitsync-planner://add/$id/${PlannerPages.dateKey(date)}")
+            }
+            views.setOnClickPendingIntent(R.id.planner_add_task, PendingIntent.getActivity(context, id, addTask, flags))
+            for ((view, operation) in listOf(R.id.planner_push to "push", R.id.planner_pull to "pull")) {
+                val sync = PlannerSyncRequests.intent(context, id, operation)
+                views.setOnClickPendingIntent(view, PendingIntent.getActivity(context, id, sync, flags))
+            }
             val template = PendingIntent.getActivity(
                 context, id, Intent(edit).apply { data = Uri.parse("gitsync-planner://row/$id/${PlannerPages.dateKey(date)}") },
                 PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)

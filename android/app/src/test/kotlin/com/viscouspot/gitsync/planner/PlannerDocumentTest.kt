@@ -33,4 +33,16 @@ class PlannerDocumentTest {
         document.sections.first().addTask().label = "Walk"
         assertEquals("Freeroam:\n[] Read\n[] Walk\n\nRewards\nRest", document.render())
     }
+
+    @Test fun quickTaskUsesDailyTasksAndPreservesTheRest() {
+        val document = PlannerDocument.parse("Today at a glance:\n[] Read\n\nFreeroam:\n[] Walk\n")
+        document.addTask("Call Sam")
+        assertEquals("Today at a glance:\n[] Read\n[] Call Sam\n\nFreeroam:\n[] Walk\n", document.render())
+    }
+
+    @Test fun quickTaskAddsASectionWhenNoTaskSectionExists() {
+        val document = PlannerDocument.parse("A note without a newline")
+        document.addTask("Walk")
+        assertEquals("A note without a newline\nToday at a glance:\n[] Walk\n", document.render())
+    }
 }

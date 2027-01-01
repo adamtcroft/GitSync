@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:ui';
 import 'package:GitSync/api/manager/auth/auth_profile_manager.dart';
 import 'package:GitSync/api/manager/settings_manager.dart';
+import 'package:GitSync/planner/planner_repository.dart';
 import 'package:GitSync/ui/component/button_setting.dart';
 import 'package:GitSync/ui/component/custom_showcase.dart';
 import 'package:GitSync/ui/component/remote_selector_button.dart';
@@ -167,6 +168,10 @@ Future<int> _resolveRepoIndex(Uri? uri, StorageKey<int> fallbackKey) async {
 @pragma("vm:entry-point")
 Future<void> backgroundCallback(Uri? data) async {
   HomeWidget.setAppGroupId('group.ForceSyncWidget');
+  if (data?.scheme == 'planner-sync' && data?.host == 'run') {
+    await runPlannerRepositoryAction(data!);
+    return;
+  }
   if (!RustLib.instance.initialized) await RustLib.init();
   await GitManager.initializeLibgit2();
 

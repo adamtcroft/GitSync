@@ -203,5 +203,13 @@ for editing. Android reserves horizontal home-screen swipes for the launcher,
 so the widget uses the arrows. Each widget returns to today when the date
 changes. The editor asks what to do with unsaved changes before changing days.
 
-Saving updates the local file. Use the repository's normal GitSync settings
-to sync it with the remote. The widget also refreshes periodically.
+**+ Task** opens a task entry in the editor. Adding a task keeps the editor
+open and leaves the change unsaved. **Save changes** writes the local file and
+keeps the editor open. Use × to close it.
+
+**Push** and **Pull** are available on the widget and in the editor. GitSync
+finds the configured repository that contains the planner folder. Push commits
+and pushes all pending changes in that repository, including changes outside
+the planner. Pull downloads and merges remote changes. Both ask for confirmation.
+The editor offers to save first when it has unsaved changes. The widget shows
+the last operation's result. The widget also refreshes periodically.
