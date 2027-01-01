@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.view.View
+import android.view.WindowInsets
 import android.provider.Settings
 import android.widget.Button
 import android.widget.EditText
@@ -32,7 +34,16 @@ class PlannerWidgetConfig : Activity() {
             return
         }
         setResult(RESULT_CANCELED)
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         setContentView(R.layout.planner_config)
+        if (Build.VERSION.SDK_INT >= 30) {
+            findViewById<View>(R.id.planner_config_root).setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                view.setPadding(bars.left + PlannerDesign.dp(this, 20), bars.top + PlannerDesign.dp(this, 20),
+                    bars.right + PlannerDesign.dp(this, 20), bars.bottom + PlannerDesign.dp(this, 20))
+                insets
+            }
+        }
         val root = findViewById<EditText>(R.id.planner_root)
         root.setText(PlannerPages.root(this, widgetId))
         val status = findViewById<TextView>(R.id.planner_config_status)

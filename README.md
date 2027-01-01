@@ -185,8 +185,10 @@ shared Planner folder when prompted. The default is `/storage/emulated/0/Git/Doc
 GitSync needs file access to read and save pages in that folder.
 
 Scroll the widget to read the daily page. Tap **Edit** or a line to open the
-full page editor, then tap **Save**. The editor checks whether the file changed
-since it was opened and keeps the draft if it detects a conflict. **Refresh**
+section editor, then tap **Save changes**. Check tasks directly, edit notes in
+their sections, or switch to **Text** for the original plain-text view. The
+editor checks whether the file changed since it was opened and keeps the draft
+if it detects a conflict. **Refresh**
 reads the file again, and **Folder** changes the folder for that widget.
 
 Saving updates the local file. Use the repository's normal GitSync settings

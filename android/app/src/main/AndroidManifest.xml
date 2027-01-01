@@ -112,12 +112,12 @@
         <activity
             android:name=".planner.PlannerEditorActivity"
             android:exported="false"
-            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:theme="@style/PlannerTheme"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".planner.PlannerWidgetConfig"
             android:exported="true"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            android:theme="@style/PlannerTheme">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>

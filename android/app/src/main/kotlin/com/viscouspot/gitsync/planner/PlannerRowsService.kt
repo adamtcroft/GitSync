@@ -9,8 +9,8 @@ import com.viscouspot.gitsync.R
 //////////////////////////////////////////////////////////////////////////////
 // Planner widget rows
 //
-// Each line is a row so the launcher can scroll through the whole page.
-// The row tap opens the full editor without changing the file.
+// Hide empty lines and separators in the preview. Tapping a row still opens
+// the complete page, including its original spacing and separators.
 //////////////////////////////////////////////////////////////////////////////
 
 class PlannerRowsService : RemoteViewsService() {
@@ -28,7 +28,7 @@ private class PlannerRowsFactory(private val context: android.content.Context, p
     override fun onDataSetChanged() = load()
     override fun onDestroy() { lines = emptyList() }
     override fun getCount(): Int = lines.size
-    override fun getViewTypeCount(): Int = 1
+    override fun getViewTypeCount(): Int = 2
     override fun getItemId(position: Int): Long = position.toLong()
     override fun hasStableIds(): Boolean = false
     override fun getLoadingView(): RemoteViews? = null
@@ -36,7 +36,8 @@ private class PlannerRowsFactory(private val context: android.content.Context, p
     private fun load() {
         val page = PlannerPages.page(PlannerPages.root(context, id))
         lines = try {
-            if (page.isFile) page.readLines() else emptyList()
+            if (page.isFile) page.readLines().filter { it.isNotBlank() && !it.trim().matches(Regex("-{3,}")) }
+            else emptyList()
         } catch (_: Exception) {
             emptyList()
         }
@@ -44,8 +45,11 @@ private class PlannerRowsFactory(private val context: android.content.Context, p
 
     override fun getViewAt(position: Int): RemoteViews {
         val line = lines.getOrNull(position).orEmpty()
-        return RemoteViews(context.packageName, R.layout.planner_widget_row).apply {
-            setTextViewText(R.id.planner_line, if (line.isBlank()) " " else line)
+        val title = PlannerDocument.headingTitle(line)
+        val display = title ?: line.trimStart().replaceFirst(Regex("^\\[([xX])\\]"), "☑")
+            .replaceFirst(Regex("^\\[ ?\\]"), "☐")
+        return RemoteViews(context.packageName, if (title == null) R.layout.planner_widget_row else R.layout.planner_widget_heading).apply {
+            setTextViewText(R.id.planner_line, display)
             setOnClickFillInIntent(R.id.planner_line, Intent())
         }
     }

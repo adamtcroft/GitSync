@@ -1,14 +1,28 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/planner_config_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="20dp" android:focusableInTouchMode="true">
+    android:orientation="vertical" android:padding="20dp"
+    android:background="#FF1B1308" android:focusableInTouchMode="true">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Planner folder" android:textSize="22sp" android:textStyle="bold" />
+        android:text="Planner folder" android:textColor="#FFF6F3EA" android:textSize="26sp"
+        android:fontFamily="sans-serif-medium" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:text="Choose the shared folder containing your yearly planner pages."
+        android:textColor="#FFC2AA82" android:textSize="16sp" android:lineSpacingExtra="3dp" />
     <EditText android:id="@+id/planner_root" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:inputType="textUri" android:singleLine="true" />
+        android:layout_height="wrap_content" android:layout_marginTop="20dp"
+        android:background="@drawable/planner_widget_chip" android:padding="14dp"
+        android:textColor="#FFF6F3EA" android:textColorHint="#FFC2AA82"
+        android:inputType="textUri" android:singleLine="true" android:minHeight="48dp" />
     <TextView android:id="@+id/planner_config_status" android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-    <Button android:id="@+id/planner_access" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:text="Allow file access" />
-    <Button android:id="@+id/planner_config_save" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:text="Save widget" />
+        android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:textColor="#FFFFB51F" android:textSize="14sp" />
+    <Button android:id="@+id/planner_access" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="16dp"
+        android:background="@drawable/planner_widget_chip" android:backgroundTint="@null"
+        android:text="Allow file access" android:textAllCaps="false" android:textColor="#FFF6F3EA" />
+    <Button android:id="@+id/planner_config_save" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="12dp"
+        android:background="@drawable/planner_widget_primary" android:backgroundTint="@null"
+        android:text="Save widget" android:textAllCaps="false" android:textColor="#FF211304" />
 </LinearLayout>
