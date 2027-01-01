@@ -184,30 +184,29 @@ On Android, add **Today's planner** from the launcher widget picker. Choose the
 shared Planner folder when prompted. The default is `/storage/emulated/0/Git/Documents/Planner`.
 GitSync needs file access to read and save pages in that folder.
 
-Scroll the widget to read the daily page. Tap **Edit** or a line to open the
+Scroll the widget to read the daily page. Tap the pencil or a line to open the
 section editor, then tap **Save changes**. Check tasks directly, edit notes in
 their sections, or switch to **Text** for the original plain-text view. The
 editor checks whether the file changed since it was opened and keeps the draft
-if it detects a conflict. **Refresh**
-reads the file again. **Settings** changes the folder, theme and background
+if it detects a conflict. The circular arrow reloads the file.
+Tap the sliders to change the folder, theme and background
 opacity for that widget. Choose Amber, Teal, Violet, Red, Black, Black / Red
 or Graphite and set the background to 60–100% opacity. Text stays opaque.
 Black / Red uses a black background with red headings. Settings and the
 full-screen editor use the widget's theme. Their backgrounds stay opaque for
 readability.
 
-Use the arrows to move between days and **Today** to return to the current
+Use the left and right arrows to move between days and the calendar to return to the current
 day. The full-screen editor also supports swiping left for the next day and
 right for the previous day. Swipes inside a focused text field remain available
 for editing. Android reserves horizontal home-screen swipes for the launcher,
 so the widget uses the arrows. Each widget returns to today when the date
 changes. The editor asks what to do with unsaved changes before changing days.
 
-The widget's **+ Task** opens a task entry in the editor. Adding a task leaves
-the change unsaved. **Save changes** writes the local file and closes the editor.
-You can also add tasks within their sections in the editor.
+Add tasks within their sections in the editor. **Save changes** writes the
+local file and closes the editor.
 
-**Push** and **Pull** are available on the widget. GitSync
+The up arrow opens **Push** and the down arrow opens **Pull**. GitSync
 finds the configured repository that contains the planner folder. Push commits
 and pushes all pending changes in that repository, including changes outside
 the planner. Pull downloads and merges remote changes. Both ask for confirmation.

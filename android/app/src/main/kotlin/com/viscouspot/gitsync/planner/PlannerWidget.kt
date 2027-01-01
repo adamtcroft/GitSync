@@ -78,16 +78,13 @@ class PlannerWidget : AppWidgetProvider() {
             views.setInt(R.id.planner_widget_root, "setBackgroundResource", theme.drawable(appearance.opacity))
             views.setTextColor(R.id.planner_widget_label, theme.muted)
             views.setTextColor(R.id.planner_date, theme.heading)
-            views.setTextColor(R.id.planner_edit, theme.accent)
-            views.setTextColor(R.id.planner_refresh, theme.muted)
-            views.setTextColor(R.id.planner_settings, theme.muted)
             views.setTextColor(R.id.planner_status, theme.muted)
-            views.setTextColor(R.id.planner_previous, theme.accent)
-            views.setTextColor(R.id.planner_next, theme.accent)
-            views.setTextColor(R.id.planner_today, theme.muted)
-            views.setTextColor(R.id.planner_add_task, theme.accent)
-            views.setTextColor(R.id.planner_push, theme.accent)
-            views.setTextColor(R.id.planner_pull, theme.accent)
+            for (button in listOf(
+                R.id.planner_previous, R.id.planner_today, R.id.planner_next, R.id.planner_edit,
+                R.id.planner_refresh, R.id.planner_push, R.id.planner_pull, R.id.planner_settings
+            )) {
+                views.setInt(button, "setColorFilter", theme.accent)
+            }
             views.setTextColor(R.id.planner_sync_status, theme.muted)
             val syncStatus = PlannerSyncRequests.status(context, id)
             views.setTextViewText(R.id.planner_sync_status, syncStatus)
@@ -115,11 +112,6 @@ class PlannerWidget : AppWidgetProvider() {
                 views.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, id, navigate, flags))
             }
             views.setOnClickPendingIntent(R.id.planner_edit, PendingIntent.getActivity(context, id, edit, flags))
-            val addTask = Intent(edit).apply {
-                putExtra(PlannerEditorActivity.EXTRA_ADD_TASK, true)
-                data = Uri.parse("gitsync-planner://add/$id/${PlannerPages.dateKey(date)}")
-            }
-            views.setOnClickPendingIntent(R.id.planner_add_task, PendingIntent.getActivity(context, id, addTask, flags))
             for ((view, operation) in listOf(R.id.planner_push to "push", R.id.planner_pull to "pull")) {
                 val sync = PlannerSyncRequests.intent(context, id, operation)
                 views.setOnClickPendingIntent(view, PendingIntent.getActivity(context, id, sync, flags))
