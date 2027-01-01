@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
@@ -33,6 +34,7 @@ import java.util.Locale
 //////////////////////////////////////////////////////////////////////////////
 
 class PlannerEditorActivity : Activity() {
+    private lateinit var colors: PlannerEditorColors
     private lateinit var page: File
     private lateinit var document: PlannerDocument
     private lateinit var root: LinearLayout
@@ -52,6 +54,7 @@ class PlannerEditorActivity : Activity() {
             finish()
             return
         }
+        colors = PlannerEditorColors(PlannerWidgetAppearance.load(this, widgetId).theme)
         page = savedInstanceState?.getString("page")?.let(::File)
             ?: PlannerPages.page(PlannerPages.root(this, widgetId))
         try {
@@ -70,21 +73,21 @@ class PlannerEditorActivity : Activity() {
             AlertDialog.Builder(this).setTitle("Page unavailable")
                 .setMessage(error.message ?: "Could not read the planner page.")
                 .setPositiveButton("Close") { _, _ -> finish() }
-                .setOnCancelListener { finish() }.show()
+                .setOnCancelListener { finish() }.showWithPlannerColors()
             return
         }
 
         // On Android 15 and later, content can extend behind the system bars.
         // Apply the bars and keyboard insets to the shell exactly once.
-        window.statusBarColor = PlannerDesign.page
-        window.navigationBarColor = PlannerDesign.page
+        window.statusBarColor = colors.page
+        window.navigationBarColor = colors.page
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         buildShell()
     }
 
     private fun buildShell() {
         root = PlannerDesign.column(this).apply {
-            setBackgroundColor(PlannerDesign.page)
+            setBackgroundColor(colors.page)
             isFocusableInTouchMode = true
             if (Build.VERSION.SDK_INT >= 30) {
                 setOnApplyWindowInsetsListener { view, insets ->
@@ -100,15 +103,15 @@ class PlannerEditorActivity : Activity() {
             PlannerDesign.padding(this@PlannerEditorActivity, this, 16, 12)
         }
         val heading = PlannerDesign.column(this)
-        heading.addView(PlannerDesign.label(this, "Daily planner", 24f, PlannerDesign.ink, true))
-        heading.addView(PlannerDesign.label(this, pageDate(), 14f, PlannerDesign.muted).apply {
+        heading.addView(PlannerDesign.label(this, "Daily planner", 24f, colors.ink, true))
+        heading.addView(PlannerDesign.label(this, pageDate(), 14f, colors.muted).apply {
             setPadding(0, dp(4), 0, 0)
         })
         header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
-        val mode = PlannerDesign.button(this, if (rawMode) "Sections" else "Text") { switchMode() }
+        val mode = PlannerDesign.button(this, if (rawMode) "Sections" else "Text", colors = colors) { switchMode() }
         mode.contentDescription = if (rawMode) "Show sections" else "Edit plain text"
         header.addView(mode, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        val close = PlannerDesign.button(this, "×") { onBackPressed() }
+        val close = PlannerDesign.button(this, "×", colors = colors) { onBackPressed() }
         close.textSize = 24f
         close.contentDescription = "Close editor"
         header.addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -124,10 +127,10 @@ class PlannerEditorActivity : Activity() {
         renderBody()
 
         val footer = PlannerDesign.column(this).apply {
-            setBackgroundColor(PlannerDesign.page)
+            setBackgroundColor(colors.page)
             PlannerDesign.padding(this@PlannerEditorActivity, this, 16, 10)
         }
-        footer.addView(PlannerDesign.button(this, "Save changes", true) { save() }, LinearLayout.LayoutParams(-1, -2))
+        footer.addView(PlannerDesign.button(this, "Save changes", true, colors) { save() }, LinearLayout.LayoutParams(-1, -2))
         root.addView(footer)
         root.requestFocus()
     }
@@ -151,13 +154,13 @@ class PlannerEditorActivity : Activity() {
         }
         for (section in document.sections) {
             val card = PlannerDesign.column(this).apply {
-                background = PlannerDesign.shape(this@PlannerEditorActivity, PlannerDesign.surface, 18, PlannerDesign.edge)
+                background = PlannerDesign.shape(this@PlannerEditorActivity, colors.surface, 18, colors.edge)
                 PlannerDesign.padding(this@PlannerEditorActivity, this, 14, 14)
             }
             val titleRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            val marker = View(this).apply { background = PlannerDesign.shape(this@PlannerEditorActivity, PlannerDesign.accent, 3) }
+            val marker = View(this).apply { background = PlannerDesign.shape(this@PlannerEditorActivity, colors.accent, 3) }
             titleRow.addView(marker, LinearLayout.LayoutParams(dp(4), dp(20)).apply { marginEnd = dp(10) })
-            titleRow.addView(PlannerDesign.label(this, section.title, 18f, PlannerDesign.ink, true),
+            titleRow.addView(PlannerDesign.label(this, section.title, 18f, colors.ink, true),
                 LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(titleRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
@@ -173,14 +176,14 @@ class PlannerEditorActivity : Activity() {
                         val row = LinearLayout(this).apply { gravity = Gravity.TOP }
                         val field = editField(part.label, "Task", false) { part.label = it }
                         val check = CheckBox(this).apply {
-                            buttonTintList = PlannerDesign.tint(this@PlannerEditorActivity)
+                            buttonTintList = ColorStateList.valueOf(colors.accent)
                             isChecked = part.checked
                             contentDescription = "Complete ${part.label}"
                             minWidth = dp(44)
                             minHeight = dp(48)
                         }
                         fun updateTaskStyle() {
-                            field.setTextColor(if (part.checked) PlannerDesign.muted else PlannerDesign.ink)
+                            field.setTextColor(if (part.checked) colors.muted else colors.ink)
                             field.paintFlags = if (part.checked) field.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
                                 else field.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
                         }
@@ -197,7 +200,7 @@ class PlannerEditorActivity : Activity() {
                 }
             }
             val isTaskSection = section.title == "Today at a glance" || section.title == "Freeroam"
-            val add = PlannerDesign.label(this, if (isTaskSection) "+ Add task" else "+ Add note", 15f, PlannerDesign.accent, true).apply {
+            val add = PlannerDesign.label(this, if (isTaskSection) "+ Add task" else "+ Add note", 15f, colors.accent, true).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 minHeight = dp(44)
                 isClickable = true
@@ -217,20 +220,26 @@ class PlannerEditorActivity : Activity() {
     private fun editField(value: String, hint: String, raw: Boolean, changed: (String) -> Unit): EditText =
         EditText(this).apply {
             textSize = 16f
-            setTextColor(PlannerDesign.ink)
-            setHintTextColor(PlannerDesign.muted)
+            setTextColor(colors.ink)
+            setHintTextColor(colors.muted)
+            highlightColor = (colors.accent and 0x00FFFFFF) or 0x55000000
+            if (Build.VERSION.SDK_INT >= 29) {
+                textCursorDrawable = PlannerDesign.shape(this@PlannerEditorActivity, colors.accent, 2).apply {
+                    setSize(dp(2), dp(20))
+                }
+            }
             this.hint = hint
             gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             if (raw) typeface = Typeface.MONOSPACE
             minHeight = dp(44)
             PlannerDesign.padding(this@PlannerEditorActivity, this, 10, 10)
-            background = PlannerDesign.shape(this@PlannerEditorActivity, PlannerDesign.field, 10)
+            background = PlannerDesign.shape(this@PlannerEditorActivity, colors.field, 10)
             setText(value)
             setSelection(0)
             onFocusChangeListener = View.OnFocusChangeListener { _, focused ->
-                background = PlannerDesign.shape(this@PlannerEditorActivity, PlannerDesign.field, 10,
-                    if (focused) PlannerDesign.accent else null)
+                background = PlannerDesign.shape(this@PlannerEditorActivity, colors.field, 10,
+                    if (focused) colors.accent else null)
                 PlannerDesign.padding(this@PlannerEditorActivity, this, 10, 10)
             }
             addTextChangedListener(object : TextWatcher {
@@ -274,7 +283,7 @@ class PlannerEditorActivity : Activity() {
                         } catch (_: Exception) {
                             Toast.makeText(this, "Could not read the page", Toast.LENGTH_LONG).show()
                         }
-                    }.show()
+                    }.showWithPlannerColors()
                 return
             }
             PlannerWidget.updateAll(this)
@@ -283,7 +292,7 @@ class PlannerEditorActivity : Activity() {
         } catch (error: Exception) {
             AlertDialog.Builder(this).setTitle("Could not save")
                 .setMessage(error.message ?: "Check storage access and try again.")
-                .setPositiveButton("OK", null).show()
+                .setPositiveButton("OK", null).showWithPlannerColors()
         }
     }
 
@@ -297,12 +306,22 @@ class PlannerEditorActivity : Activity() {
         }
     }
 
+    private fun AlertDialog.Builder.showWithPlannerColors(): AlertDialog =
+        create().apply {
+            setOnShowListener {
+                for (button in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
+                    getButton(button)?.setTextColor(colors.accent)
+                }
+            }
+            show()
+        }
+
     @Deprecated("Uses the platform back button for older Android versions")
     override fun onBackPressed() {
         if (!failed && ::document.isInitialized && currentDraft() != original) {
             AlertDialog.Builder(this).setTitle("Discard changes?")
                 .setNegativeButton("Keep editing", null)
-                .setPositiveButton("Discard") { _, _ -> finish() }.show()
+                .setPositiveButton("Discard") { _, _ -> finish() }.showWithPlannerColors()
         } else super.onBackPressed()
     }
 }

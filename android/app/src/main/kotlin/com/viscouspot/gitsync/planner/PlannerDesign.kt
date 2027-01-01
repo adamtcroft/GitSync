@@ -1,7 +1,6 @@
 package com.viscouspot.gitsync.planner
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -13,8 +12,8 @@ import android.widget.TextView
 //////////////////////////////////////////////////////////////////////////////
 // Planner colors and controls
 //
-// Warm dark surfaces and an amber accent keep the page readable in low light.
-// Shared spacing and shapes tie the editor and widget to the same palette.
+// Shared shapes and controls keep the settings and editor consistent.
+// The editor supplies colors from the widget that opened it.
 //////////////////////////////////////////////////////////////////////////////
 
 object PlannerDesign {
@@ -55,10 +54,12 @@ object PlannerDesign {
         view.setPadding(h, v, h, v)
     }
 
-    fun button(context: Context, text: String, primary: Boolean = false, action: () -> Unit): TextView =
-        label(context, text, 15f, if (primary) onAccent else ink, true).apply {
+    fun button(context: Context, text: String, primary: Boolean = false,
+               colors: PlannerEditorColors? = null, action: () -> Unit): TextView =
+        label(context, text, 15f, if (primary) colors?.onAccent ?: onAccent else colors?.ink ?: ink, true).apply {
             gravity = Gravity.CENTER
-            background = shape(context, if (primary) accent else surface, 14, if (primary) null else edge)
+            background = shape(context, if (primary) colors?.accent ?: accent else colors?.surface ?: surface,
+                14, if (primary) null else colors?.edge ?: edge)
             minHeight = dp(context, 48)
             padding(context, this, 18, 10)
             isClickable = true
@@ -66,5 +67,4 @@ object PlannerDesign {
             setOnClickListener { action() }
         }
 
-    fun tint(context: Context): ColorStateList = ColorStateList.valueOf(accent)
 }

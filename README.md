@@ -191,7 +191,8 @@ editor checks whether the file changed since it was opened and keeps the draft
 if it detects a conflict. **Refresh**
 reads the file again. **Settings** changes the folder, theme and background
 opacity for that widget. Choose Amber, Teal, Violet, Red, Black or Graphite and set the
-background to 60–100% opacity. Text stays opaque.
+background to 60–100% opacity. Text stays opaque. The full-screen editor uses
+the theme of the widget you opened. Its background stays opaque for readability.
 
 Saving updates the local file. Use the repository's normal GitSync settings
 to sync it with the remote. The widget also refreshes periodically.
