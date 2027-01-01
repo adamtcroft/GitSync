@@ -25,7 +25,10 @@ class PlannerWidget : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        ids.forEach { PlannerPages.removeRoot(context, it) }
+        ids.forEach {
+            PlannerPages.removeRoot(context, it)
+            PlannerWidgetAppearance.remove(context, it)
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -48,7 +51,16 @@ class PlannerWidget : AppWidgetProvider() {
         fun update(context: Context, manager: AppWidgetManager, id: Int) {
             val root = PlannerPages.root(context, id)
             val page = PlannerPages.page(root)
+            val appearance = PlannerWidgetAppearance.load(context, id)
+            val theme = appearance.theme
             val views = RemoteViews(context.packageName, R.layout.planner_widget)
+            views.setInt(R.id.planner_widget_root, "setBackgroundResource", theme.drawable(appearance.opacity))
+            views.setTextColor(R.id.planner_widget_label, theme.muted)
+            views.setTextColor(R.id.planner_date, theme.ink)
+            views.setTextColor(R.id.planner_edit, theme.accent)
+            views.setTextColor(R.id.planner_refresh, theme.muted)
+            views.setTextColor(R.id.planner_settings, theme.muted)
+            views.setTextColor(R.id.planner_status, theme.muted)
             views.setTextViewText(R.id.planner_date, PlannerPages.label())
             views.setTextViewText(R.id.planner_status, if (page.isFile) "Page is empty or cannot be read." else "Page unavailable. Check the folder or sync.")
             val adapter = Intent(context, PlannerRowsService::class.java).apply {

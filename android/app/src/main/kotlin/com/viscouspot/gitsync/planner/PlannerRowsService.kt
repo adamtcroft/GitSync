@@ -48,8 +48,14 @@ private class PlannerRowsFactory(private val context: android.content.Context, p
         val title = PlannerDocument.headingTitle(line)
         val display = title ?: line.trimStart().replaceFirst(Regex("^\\[([xX])\\]"), "☑")
             .replaceFirst(Regex("^\\[ ?\\]"), "☐")
+        val theme = PlannerWidgetAppearance.load(context, id).theme
         return RemoteViews(context.packageName, if (title == null) R.layout.planner_widget_row else R.layout.planner_widget_heading).apply {
             setTextViewText(R.id.planner_line, display)
+            setTextColor(R.id.planner_line, when {
+                title != null -> theme.accent
+                line.trimStart().startsWith("[X]", ignoreCase = true) -> theme.muted
+                else -> theme.ink
+            })
             setOnClickFillInIntent(R.id.planner_line, Intent())
         }
     }

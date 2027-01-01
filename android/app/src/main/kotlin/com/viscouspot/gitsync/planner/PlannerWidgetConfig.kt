@@ -13,6 +13,8 @@ import android.provider.Settings
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.LinearLayout
+import android.widget.SeekBar
 import com.viscouspot.gitsync.R
 import java.io.File
 
@@ -25,6 +27,8 @@ import java.io.File
 
 class PlannerWidgetConfig : Activity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var appearance = PlannerWidgetAppearance()
+    private val themeButtons = mutableMapOf<PlannerWidgetTheme, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,11 +43,15 @@ class PlannerWidgetConfig : Activity() {
         if (Build.VERSION.SDK_INT >= 30) {
             findViewById<View>(R.id.planner_config_root).setOnApplyWindowInsetsListener { view, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-                view.setPadding(bars.left + PlannerDesign.dp(this, 20), bars.top + PlannerDesign.dp(this, 20),
-                    bars.right + PlannerDesign.dp(this, 20), bars.bottom + PlannerDesign.dp(this, 20))
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
                 insets
             }
         }
+        appearance = if (savedInstanceState == null) PlannerWidgetAppearance.load(this, widgetId)
+            else PlannerWidgetAppearance(
+                PlannerWidgetTheme.values().firstOrNull { it.name == savedInstanceState.getString("theme") }
+                    ?: PlannerWidgetTheme.AMBER, savedInstanceState.getInt("opacity", 100))
+        setupAppearance()
         val root = findViewById<EditText>(R.id.planner_root)
         root.setText(PlannerPages.root(this, widgetId))
         val status = findViewById<TextView>(R.id.planner_config_status)
@@ -68,10 +76,67 @@ class PlannerWidgetConfig : Activity() {
                 return@setOnClickListener
             }
             PlannerPages.saveRoot(this, widgetId, folder.path)
+            PlannerWidgetAppearance.save(this, widgetId, appearance)
             PlannerWidget.updateAll(this)
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
             finish()
         }
+    }
+
+    private fun setupAppearance() {
+        val options = findViewById<LinearLayout>(R.id.planner_theme_options)
+        val themes = PlannerWidgetTheme.values().toList()
+        for (pair in themes.chunked(2)) {
+            val row = LinearLayout(this)
+            for (theme in pair) {
+                val button = PlannerDesign.button(this, theme.label) {
+                    appearance = appearance.copy(theme = theme)
+                    showAppearance()
+                }
+                themeButtons[theme] = button
+                row.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginEnd = PlannerDesign.dp(this@PlannerWidgetConfig, 6)
+                    bottomMargin = PlannerDesign.dp(this@PlannerWidgetConfig, 6)
+                })
+            }
+            options.addView(row)
+        }
+        val slider = findViewById<SeekBar>(R.id.planner_opacity)
+        slider.progress = PlannerWidgetAppearance.opacityIndex(appearance.opacity)
+        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    appearance = appearance.copy(opacity = PlannerWidgetAppearance.levels[progress])
+                    showAppearance()
+                }
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+        showAppearance()
+    }
+
+    private fun showAppearance() {
+        val theme = appearance.theme
+        for ((option, button) in themeButtons) {
+            val selected = option == theme
+            button.isSelected = selected
+            button.background = PlannerDesign.shape(this, if (selected) option.background else PlannerDesign.surface,
+                14, if (selected) option.accent else PlannerDesign.edge)
+            button.setTextColor(if (selected) option.accent else PlannerDesign.ink)
+        }
+        findViewById<TextView>(R.id.planner_opacity_label).text = "Background opacity  ${appearance.opacity}%"
+        val preview = findViewById<LinearLayout>(R.id.planner_preview)
+        preview.background = PlannerDesign.shape(this, theme.translucentBackground(appearance.opacity), 22, theme.edge)
+        findViewById<TextView>(R.id.planner_preview_label).setTextColor(theme.muted)
+        findViewById<TextView>(R.id.planner_preview_title).setTextColor(theme.accent)
+        findViewById<TextView>(R.id.planner_preview_text).setTextColor(theme.ink)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("theme", appearance.theme.name)
+        outState.putInt("opacity", appearance.opacity)
     }
 
     override fun onResume() {

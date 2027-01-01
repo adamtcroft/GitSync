@@ -189,7 +189,9 @@ section editor, then tap **Save changes**. Check tasks directly, edit notes in
 their sections, or switch to **Text** for the original plain-text view. The
 editor checks whether the file changed since it was opened and keeps the draft
 if it detects a conflict. **Refresh**
-reads the file again, and **Folder** changes the folder for that widget.
+reads the file again. **Settings** changes the folder, theme and background
+opacity for that widget. Choose Amber, Teal, Violet or Graphite and set the
+background to 60–100% opacity. Text stays opaque.
 
 Saving updates the local file. Use the repository's normal GitSync settings
 to sync it with the remote. The widget also refreshes periodically.
