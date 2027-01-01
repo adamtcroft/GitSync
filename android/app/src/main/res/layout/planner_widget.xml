@@ -18,12 +18,8 @@
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
         android:orientation="horizontal" android:layout_marginVertical="6dp">
-        <ImageView android:id="@+id/planner_edit" style="@style/PlannerWidgetAction"
-            android:src="@drawable/planner_action_edit" android:contentDescription="Edit page" />
         <ImageView android:id="@+id/planner_refresh" style="@style/PlannerWidgetAction"
             android:src="@drawable/planner_action_refresh" android:contentDescription="Refresh page" />
-        <ImageView android:id="@+id/planner_today" style="@style/PlannerWidgetAction"
-            android:src="@drawable/planner_action_today" android:contentDescription="Go to today" />
         <ImageView android:id="@+id/planner_push" style="@style/PlannerWidgetAction"
             android:src="@drawable/planner_action_push" android:contentDescription="Push changes" />
         <ImageView android:id="@+id/planner_pull" style="@style/PlannerWidgetAction"

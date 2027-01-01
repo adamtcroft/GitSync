@@ -184,7 +184,7 @@ On Android, add **Today's planner** from the launcher widget picker. Choose the
 shared Planner folder when prompted. The default is `/storage/emulated/0/Git/Documents/Planner`.
 GitSync needs file access to read and save pages in that folder.
 
-Scroll the widget to read the daily page. Tap the pencil or a line to open the
+Scroll the widget to read the daily page. Tap a line to open the
 section editor, then tap **Save changes**. Check tasks directly, edit notes in
 their sections, or switch to **Text** for the original plain-text view. The
 editor checks whether the file changed since it was opened and keeps the draft
@@ -196,8 +196,8 @@ Black / Red uses a black background with red headings. Settings and the
 full-screen editor use the widget's theme. Their backgrounds stay opaque for
 readability.
 
-Use the left and right arrows to move between days and the calendar to return to the current
-day. The full-screen editor also supports swiping left for the next day and
+Use the left and right arrows to move between days. In the full-screen
+editor, swipe left for the next day and
 right for the previous day. Swipes inside a focused text field remain available
 for editing. Android reserves horizontal home-screen swipes for the launcher,
 so the widget uses the arrows. Each widget returns to today when the date

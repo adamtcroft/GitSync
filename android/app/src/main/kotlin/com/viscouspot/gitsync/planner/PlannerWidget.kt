@@ -37,16 +37,12 @@ class PlannerWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            PREVIOUS, NEXT, TODAY -> {
+            PREVIOUS, NEXT -> {
                 val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
                 if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
                 val today = Calendar.getInstance()
                 val selected = PlannerPages.selectedDate(context, id, today)
-                val date = when (intent.action) {
-                    PREVIOUS -> PlannerPages.day(selected, -1)
-                    NEXT -> PlannerPages.day(selected, 1)
-                    else -> today
-                }
+                val date = PlannerPages.day(selected, if (intent.action == PREVIOUS) -1 else 1)
                 PlannerPages.selectDate(context, id, date, today)
                 update(context, AppWidgetManager.getInstance(context), id)
             }
@@ -59,7 +55,6 @@ class PlannerWidget : AppWidgetProvider() {
         private const val REFRESH = "com.viscouspot.gitsync.planner.REFRESH"
         private const val PREVIOUS = "com.viscouspot.gitsync.planner.PREVIOUS"
         private const val NEXT = "com.viscouspot.gitsync.planner.NEXT"
-        private const val TODAY = "com.viscouspot.gitsync.planner.TODAY"
         const val EXTRA_DATE = "planner_date"
 
         fun updateAll(context: Context) {
@@ -82,8 +77,7 @@ class PlannerWidget : AppWidgetProvider() {
             views.setTextColor(R.id.planner_previous, theme.accent)
             views.setTextColor(R.id.planner_next, theme.accent)
             for (button in listOf(
-                R.id.planner_edit, R.id.planner_refresh, R.id.planner_today,
-                R.id.planner_push, R.id.planner_pull, R.id.planner_settings
+                R.id.planner_refresh, R.id.planner_push, R.id.planner_pull, R.id.planner_settings
             )) {
                 views.setInt(button, "setColorFilter", theme.accent)
             }
@@ -105,7 +99,7 @@ class PlannerWidget : AppWidgetProvider() {
                 data = Uri.parse("gitsync-planner://edit/$id/${PlannerPages.dateKey(date)}")
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            for ((view, action) in listOf(R.id.planner_previous to PREVIOUS, R.id.planner_next to NEXT, R.id.planner_today to TODAY)) {
+            for ((view, action) in listOf(R.id.planner_previous to PREVIOUS, R.id.planner_next to NEXT)) {
                 val navigate = Intent(context, PlannerWidget::class.java).apply {
                     this.action = action
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -113,7 +107,7 @@ class PlannerWidget : AppWidgetProvider() {
                 }
                 views.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, id, navigate, flags))
             }
-            views.setOnClickPendingIntent(R.id.planner_edit, PendingIntent.getActivity(context, id, edit, flags))
+            views.setOnClickPendingIntent(R.id.planner_status, PendingIntent.getActivity(context, id, edit, flags))
             for ((view, operation) in listOf(R.id.planner_push to "push", R.id.planner_pull to "pull")) {
                 val sync = PlannerSyncRequests.intent(context, id, operation)
                 views.setOnClickPendingIntent(view, PendingIntent.getActivity(context, id, sync, flags))
