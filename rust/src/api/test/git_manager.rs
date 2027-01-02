@@ -720,3 +720,273 @@
 //         assert!(new_clone_path.join("initial.txt").exists());
 //     }
 // }
+
+//////////////////////////////////////////////////////////////////////////////
+// Planner sync regressions
+//
+// Check that a phone page edit can follow remote integration without staging
+// unrelated planner paths, and that a same-page conflict leaves the draft.
+//////////////////////////////////////////////////////////////////////////////
+
+#[cfg(test)]
+mod planner_sync_regressions {
+    use crate::api::git_manager::{download_changes, upload_changes, LogType};
+    use flutter_rust_bridge::DartFnFuture;
+    use git2::{IndexAddOption, Repository, Signature};
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    struct TestDirectory(PathBuf);
+
+    impl TestDirectory {
+        fn new() -> Self {
+            let path =
+                std::env::temp_dir().join(format!("gitsync-planner-sync-{}", uuid::Uuid::new_v4()));
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TestDirectory {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn no_op() -> DartFnFuture<()> {
+        Box::pin(async {})
+    }
+
+    fn no_op_log(_kind: LogType, _message: String) -> DartFnFuture<()> {
+        no_op()
+    }
+
+    fn write(repo: &Repository, path: &str, contents: &str) {
+        let full_path = repo.workdir().unwrap().join(path);
+        fs::create_dir_all(full_path.parent().unwrap()).unwrap();
+        fs::write(full_path, contents).unwrap();
+    }
+
+    fn commit_worktree(repo: &Repository, message: &str) {
+        let mut index = repo.index().unwrap();
+        index.add_all(["."], IndexAddOption::DEFAULT, None).unwrap();
+        index.write().unwrap();
+        let tree_id = index.write_tree().unwrap();
+        let tree = repo.find_tree(tree_id).unwrap();
+        let signature = Signature::now("Planner sync test", "planner-sync@example.test").unwrap();
+        let parents = repo
+            .head()
+            .ok()
+            .and_then(|head| head.peel_to_commit().ok())
+            .into_iter()
+            .collect::<Vec<_>>();
+        let parent_refs = parents.iter().collect::<Vec<_>>();
+        repo.commit(
+            Some("HEAD"),
+            &signature,
+            &signature,
+            message,
+            &tree,
+            &parent_refs,
+        )
+        .unwrap();
+    }
+
+    fn push_head(repo: &Repository) {
+        let branch = repo.head().unwrap().shorthand().unwrap().to_string();
+        let refspec = format!("refs/heads/{branch}");
+        repo.find_remote("origin")
+            .unwrap()
+            .push(&[refspec.as_str()], None)
+            .unwrap();
+    }
+
+    fn setup_repositories(root: &Path) -> (PathBuf, PathBuf, PathBuf) {
+        let origin_path = root.join("origin.git");
+        Repository::init_bare(&origin_path).unwrap();
+
+        let seed_path = root.join("seed");
+        let seed = Repository::init(&seed_path).unwrap();
+        seed.config()
+            .unwrap()
+            .set_str("user.name", "Planner sync test")
+            .unwrap();
+        seed.config()
+            .unwrap()
+            .set_str("user.email", "planner-sync@example.test")
+            .unwrap();
+        seed.remote("origin", origin_path.to_str().unwrap())
+            .unwrap();
+        seed.config()
+            .unwrap()
+            .set_str("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+            .unwrap();
+
+        write(&seed, "Planner/2027/YearOf2027.ap", "old plan\n");
+        write(
+            &seed,
+            "Planner/.agents/skills/planner/references/planner_format.md",
+            "old wording\n",
+        );
+        write(&seed, "Planner/2026/Day.ap", "[] task\n");
+        commit_worktree(&seed, "Initial planner files");
+        push_head(&seed);
+
+        let phone_path = root.join("phone");
+        Repository::clone(origin_path.to_str().unwrap(), &phone_path).unwrap();
+        let remote_editor_path = root.join("remote-editor");
+        Repository::clone(origin_path.to_str().unwrap(), &remote_editor_path).unwrap();
+        (origin_path, phone_path, remote_editor_path)
+    }
+
+    fn read(repo_path: &Path, path: &str) -> String {
+        fs::read_to_string(repo_path.join(path)).unwrap()
+    }
+
+    fn read_head_file(repo: &Repository, path: &str) -> String {
+        let commit = repo.head().unwrap().peel_to_commit().unwrap();
+        let tree = commit.tree().unwrap();
+        let entry = tree.get_path(Path::new(path)).unwrap();
+        let blob = repo.find_blob(entry.id()).unwrap();
+        String::from_utf8(blob.content().to_vec()).unwrap()
+    }
+
+    #[test]
+    fn planner_edit_integrates_remote_files_and_only_commits_the_phone_page() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let temporary = TestDirectory::new();
+        let (origin_path, phone_path, remote_editor_path) = setup_repositories(&temporary.0);
+        let phone = Repository::open(&phone_path).unwrap();
+        let remote_editor = Repository::open(&remote_editor_path).unwrap();
+
+        write(
+            &remote_editor,
+            "Planner/2027/YearOf2027.ap",
+            "new remote plan\n",
+        );
+        write(
+            &remote_editor,
+            "Planner/.agents/skills/planner/references/planner_format.md",
+            "new remote wording\n",
+        );
+        commit_worktree(&remote_editor, "Remote planner updates");
+        push_head(&remote_editor);
+        let origin = Repository::open_bare(&origin_path).unwrap();
+        assert_eq!(read_head_file(&origin, "Planner/2027/YearOf2027.ap"), "new remote plan\n");
+
+        let phone_page = "Planner/2026/Day.ap".to_string();
+        write(&phone, &phone_page, "[X] task\n");
+        let remote = "origin".to_string();
+        let provider = "HTTPS".to_string();
+        let credentials = (String::new(), String::new());
+        let author = (
+            "Planner sync test".to_string(),
+            "planner-sync@example.test".to_string(),
+        );
+
+        let pulled = runtime
+            .block_on(download_changes(
+                &phone_path.to_string_lossy().to_string(),
+                &remote,
+                &provider,
+                &credentials,
+                None,
+                &author,
+                no_op,
+                no_op_log,
+            ))
+            .unwrap();
+        assert_eq!(pulled, Some(true));
+        assert_eq!(
+            read(&phone_path, "Planner/2027/YearOf2027.ap"),
+            "new remote plan\n"
+        );
+        assert_eq!(
+            read(
+                &phone_path,
+                "Planner/.agents/skills/planner/references/planner_format.md"
+            ),
+            "new remote wording\n"
+        );
+        assert_eq!(read(&phone_path, &phone_page), "[X] task\n");
+
+        // Recreate a stale phone snapshot after its Git branch already has
+        // the remote files, which was the state that caused broad staging.
+        write(&phone, "Planner/2027/YearOf2027.ap", "old plan\n");
+        write(
+            &phone,
+            "Planner/.agents/skills/planner/references/planner_format.md",
+            "old wording\n",
+        );
+
+        let pushed = runtime
+            .block_on(upload_changes(
+                &phone_path.to_string_lossy().to_string(),
+                &remote,
+                &provider,
+                &credentials,
+                None,
+                &author,
+                Some(vec![phone_page.clone()]),
+                &"Phone planner edit".to_string(),
+                no_op,
+                no_op,
+                no_op_log,
+            ))
+            .unwrap();
+
+        assert_eq!(pushed, Some(true));
+        let origin = Repository::open_bare(&origin_path).unwrap();
+        assert_eq!(
+            read_head_file(&origin, "Planner/2027/YearOf2027.ap"),
+            "new remote plan\n"
+        );
+        assert_eq!(
+            read_head_file(
+                &origin,
+                "Planner/.agents/skills/planner/references/planner_format.md"
+            ),
+            "new remote wording\n"
+        );
+        assert_eq!(read_head_file(&origin, &phone_page), "[X] task\n");
+    }
+
+    #[test]
+    fn planner_conflict_keeps_the_phone_draft_and_does_not_advance_its_branch() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let temporary = TestDirectory::new();
+        let (_origin_path, phone_path, remote_editor_path) = setup_repositories(&temporary.0);
+        let phone = Repository::open(&phone_path).unwrap();
+        let remote_editor = Repository::open(&remote_editor_path).unwrap();
+        let phone_page = "Planner/2026/Day.ap";
+        let old_head = phone.head().unwrap().target().unwrap();
+
+        write(&remote_editor, phone_page, "[X] remote task\n");
+        commit_worktree(&remote_editor, "Remote changed the same planner page");
+        push_head(&remote_editor);
+        write(&phone, phone_page, "[X] phone task\n");
+
+        let result = runtime.block_on(download_changes(
+            &phone_path.to_string_lossy().to_string(),
+            &"origin".to_string(),
+            &"HTTPS".to_string(),
+            &(String::new(), String::new()),
+            None,
+            &(
+                "Planner sync test".to_string(),
+                "planner-sync@example.test".to_string(),
+            ),
+            no_op,
+            no_op_log,
+        ));
+        assert!(result.is_err());
+        assert_eq!(read(&phone_path, phone_page), "[X] phone task\n");
+        assert_eq!(phone.head().unwrap().target().unwrap(), old_head);
+    }
+}

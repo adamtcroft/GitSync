@@ -63,10 +63,12 @@ void main() {
           calls.add('pull');
           return changed;
         },
-        push: () async {
+        push: (filePaths) async {
+          expect(filePaths, ['Planner/2027/January01_2027.ap']);
           calls.add('push');
           return true;
         },
+        filePaths: ['Planner/2027/January01_2027.ap'],
       );
       expect(calls, ['pull', 'push']);
       expect(result, 'Sync complete');
@@ -82,9 +84,50 @@ void main() {
           pulled = true;
           return failed ? null : true;
         },
-        push: () async => fail('unexpected push'),
+        push: (_) async => fail('unexpected push'),
+        filePaths: ['Planner/2027/January01_2027.ap'],
       );
       expect(result, contains(failed ? 'Pull failed' : 'conflicts'));
     }
+  });
+
+  test('sync integrates remote files and uploads only the page saved on phone', () async {
+    final remote = <String, String>{
+      'Planner/2027/YearOf2027.ap': 'new remote plan',
+      'Planner/.agents/skills/planner/references/planner_format.md': 'new remote wording',
+    };
+    final phonePage = 'Planner/2026/12_December/WeekOfDecember28/January01_2027.ap';
+    final phone = <String, String>{
+      'Planner/2027/YearOf2027.ap': 'old stale plan',
+      'Planner/.agents/skills/planner/references/planner_format.md': 'old stale wording',
+      phonePage: 'phone checkoffs',
+    };
+    final pushedPaths = <String>[];
+    final calls = <String>[];
+
+    final result = await pullThenPush(
+      hasConflicts: () async => false,
+      pull: () async {
+        calls.add('pull');
+        phone.addAll(remote);
+        return true;
+      },
+      push: (filePaths) async {
+        calls.add('push');
+        pushedPaths.addAll(filePaths);
+        for (final filePath in filePaths) {
+          remote[filePath] = phone[filePath]!;
+        }
+        return true;
+      },
+      filePaths: [phonePage],
+    );
+
+    expect(result, 'Sync complete');
+    expect(calls, ['pull', 'push']);
+    expect(pushedPaths, [phonePage]);
+    expect(phone['Planner/2027/YearOf2027.ap'], 'new remote plan');
+    expect(remote['Planner/2027/YearOf2027.ap'], 'new remote plan');
+    expect(remote['Planner/.agents/skills/planner/references/planner_format.md'], 'new remote wording');
   });
 }

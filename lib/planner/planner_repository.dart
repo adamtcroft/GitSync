@@ -44,8 +44,8 @@ Future<int?> plannerRepositoryIndex(String folder, List<String> configuredPaths)
 //////////////////////////////////////////////////////////////////////////////
 // Background planner sync
 //
-// Android can deliver another save while Git is waiting for the network.
-// Finish each pull and push together before checking the next request token.
+// Integrate remote changes before uploading the page named by Android.
+// Serialize saves so the newer page waits for the active sync to finish.
 //////////////////////////////////////////////////////////////////////////////
 
 class PlannerSyncQueue {
@@ -65,14 +65,15 @@ Future<void> runPlannerRepositoryAction(Uri uri) => _queue.enqueue(() => _sync(u
 Future<String> pullThenPush({
   required Future<bool> Function() hasConflicts,
   required Future<bool?> Function() pull,
-  required Future<bool?> Function() push,
+  required Future<bool?> Function(List<String> filePaths) push,
+  required List<String> filePaths,
 }) async {
   const conflict = 'Resolve conflicts in GitSync before syncing.';
   if (await hasConflicts()) return conflict;
   // A false result also means the remote is up to date. Local edits still need uploading.
   if (await pull() == null) return 'Pull failed. Open GitSync for details.';
   if (await hasConflicts()) return conflict;
-  if (await push() != true) return 'Push incomplete. Open GitSync for details.';
+  if (await push(filePaths) != true) return 'Push incomplete. Open GitSync for details.';
   return 'Sync complete';
 }
 
@@ -82,8 +83,7 @@ Future<void> _sync(Uri uri) async {
   if (widget == null || request == null) return;
   final key = 'planner_sync_request_$widget';
   final resultKey = 'planner_sync_result_$request';
-  if (await HomeWidget.getWidgetData<String>(key) != request ||
-      await HomeWidget.getWidgetData<String>(resultKey) != null) return;
+  if (await HomeWidget.getWidgetData<String>(key) != request || await HomeWidget.getWidgetData<String>(resultKey) != null) return;
   var result = 'Sync failed. Open GitSync for details.';
   try {
     if (!RustLib.instance.initialized) await RustLib.init();
@@ -98,11 +98,24 @@ Future<void> _sync(Uri uri) async {
     if (index == null) {
       result = 'No configured GitSync repository owns this planner folder.';
     } else {
-      result = await pullThenPush(
-        hasConflicts: () async => (await GitManager.getConflicting(index, 3)).isNotEmpty,
-        pull: () => GitManager.downloadChanges(index, () {}),
-        push: () => GitManager.uploadChanges(index, () {}),
-      );
+      final pagePath = uri.queryParameters['page'];
+      if (pagePath == null || pagePath.isEmpty) {
+        result = 'Could not identify the saved planner page. Open the editor and save again.';
+      } else {
+        final repositoryPath = await Directory(paths[index]).resolveSymbolicLinks();
+        final resolvedPagePath = await File(pagePath).resolveSymbolicLinks();
+        final relativePagePath = p.relative(resolvedPagePath, from: repositoryPath);
+        if (!p.isWithin(repositoryPath, resolvedPagePath)) {
+          result = 'The saved planner page is outside its configured GitSync repository.';
+        } else {
+          result = await pullThenPush(
+            hasConflicts: () async => (await GitManager.getConflicting(index, 3)).isNotEmpty,
+            pull: () => GitManager.downloadChanges(index, () {}),
+            push: (filePaths) => GitManager.uploadChanges(index, () {}, filePaths),
+            filePaths: [relativePagePath],
+          );
+        }
+      }
     }
   } catch (_) {
     // GitSync records operation errors in its normal log. Avoid putting

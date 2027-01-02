@@ -426,7 +426,7 @@ class PlannerEditorActivity : Activity() {
                 return
             }
             original = draft
-            PlannerSyncRequests.enqueue(this, widgetId)
+            PlannerSyncRequests.enqueue(this, widgetId, page)
             Toast.makeText(this, "Planner page saved", Toast.LENGTH_SHORT).show()
             onSaved()
         } catch (error: Exception) {

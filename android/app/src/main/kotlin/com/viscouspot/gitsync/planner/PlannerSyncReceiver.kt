@@ -6,13 +6,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
+import java.io.File
 import java.util.UUID
 
 //////////////////////////////////////////////////////////////////////////////
 // Planner pull and push
 //
 // Only the private widget receiver and successful editor saves issue requests.
-// Each save gets a new token so a later edit can queue behind an active sync.
+// Each request has a token and page path so uploads stay scoped while later
+// saves wait behind an active sync.
 //////////////////////////////////////////////////////////////////////////////
 
 class PlannerSyncReceiver : BroadcastReceiver() {
@@ -34,7 +36,11 @@ object PlannerSyncRequests {
         return if (elapsed in 0..300_000) "Syncing…" else "Sync unconfirmed. Tap Pull/Push to retry."
     }
 
-    fun enqueue(context: Context, id: Int) {
+    fun enqueue(
+        context: Context,
+        id: Int,
+        page: File = PlannerPages.page(PlannerPages.root(context, id), PlannerPages.selectedDate(context, id)),
+    ) {
         val token = UUID.randomUUID().toString()
         val storage = prefs(context)
         val previous = storage.getString("planner_sync_request_$id", null)
@@ -44,6 +50,7 @@ object PlannerSyncRequests {
         val uri = Uri.Builder().scheme("planner-sync").authority("run")
             .appendQueryParameter("homeWidget", "")
             .appendQueryParameter("root", PlannerPages.root(context, id))
+            .appendQueryParameter("page", page.absolutePath)
             .appendQueryParameter("widget", id.toString())
             .appendQueryParameter("request", token).build()
         try {

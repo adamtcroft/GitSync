@@ -2171,12 +2171,26 @@ pub async fn get_commit_diff_stats(
     Ok(result)
 }
 
+//////////////////////////////////////////////////////////////////////////////
+// Remote checkout paths
+//
+// Apply only paths changed by the remote after checking local statuses, so an
+// unrelated phone edit stays in place and an overlapping edit stops the pull.
+//////////////////////////////////////////////////////////////////////////////
+
 fn fast_forward(
     repo: &Repository,
     lb: &mut git2::Reference,
     rc: &git2::AnnotatedCommit,
     log_callback: &Arc<impl Fn(LogType, String) -> DartFnFuture<()> + Send + Sync + 'static>,
 ) -> Result<(), git2::Error> {
+    let target = swl!(repo.find_commit(rc.id()))?;
+    let current = swl!(repo.head()?.peel_to_commit())?;
+    let current_tree = swl!(current.tree())?;
+    let target_tree = swl!(target.tree())?;
+    let changed_paths = swl!(tree_changed_paths(repo, &current_tree, &target_tree))?;
+    swl!(ensure_local_changes_do_not_overlap(repo, &changed_paths, log_callback))?;
+
     _log(
         Arc::clone(&log_callback),
         LogType::PullFromRepo,
@@ -2195,16 +2209,109 @@ fn fast_forward(
     );
     swl!(lb.set_target(rc.id(), &msg))?;
     swl!(repo.set_head(&name))?;
-    swl!(repo.checkout_head(Some(
-        git2::build::CheckoutBuilder::default()
-            .allow_conflicts(true)
-            .conflict_style_merge(true)
-            .safe()
-            .force(), // // For some reason the force is required to make the working directory actually get updated
-                      // // I suspect we should be adding some logic to handle dirty working directory states
-                      // // but this is just an example so maybe not.
-                      // .force(),
-    )))?;
+    swl!(checkout_changed_paths(repo, &changed_paths))?;
+    Ok(())
+}
+
+fn tree_changed_paths(
+    repo: &Repository,
+    before: &Tree<'_>,
+    after: &Tree<'_>,
+) -> Result<Vec<String>, git2::Error> {
+    let diff = swl!(repo.diff_tree_to_tree(Some(before), Some(after), None))?;
+    let mut paths = Vec::new();
+    for delta in diff.deltas() {
+        for file in [delta.old_file(), delta.new_file()] {
+            if let Some(path) = file.path() {
+                let path = path.to_string_lossy().into_owned();
+                if !paths.contains(&path) {
+                    paths.push(path);
+                }
+            }
+        }
+    }
+    Ok(paths)
+}
+
+fn paths_overlap(first: &str, second: &str) -> bool {
+    fn contains(parent: &str, child: &str) -> bool {
+        child == parent
+            || child
+                .strip_prefix(parent)
+                .is_some_and(|suffix| suffix.starts_with('/'))
+    }
+
+    contains(first, second) || contains(second, first)
+}
+
+fn ensure_local_changes_do_not_overlap(
+    repo: &Repository,
+    remote_paths: &[String],
+    log_callback: &Arc<impl Fn(LogType, String) -> DartFnFuture<()> + Send + Sync + 'static>,
+) -> Result<(), git2::Error> {
+    if swl!(repo.index())?.has_conflicts() {
+        return Err(git2::Error::from_str(
+            "Cannot integrate remote changes while the index has unresolved conflicts.",
+        ));
+    }
+
+    let local_paths = get_staged_file_paths_priv(repo, log_callback)?
+        .into_iter()
+        .chain(get_uncommitted_file_paths_priv(repo, true, log_callback)?)
+        .map(|(path, _)| path);
+
+    for local_path in local_paths {
+        if let Some(remote_path) = remote_paths
+            .iter()
+            .find(|remote_path| paths_overlap(&local_path, remote_path))
+        {
+            return Err(git2::Error::from_str(&format!(
+                "Cannot integrate remote path '{}' while local path '{}' has edits. Keep the local draft and resolve the overlap in GitSync.",
+                remote_path, local_path
+            )));
+        }
+    }
+
+    let mut status_options = StatusOptions::new();
+    status_options
+        .include_untracked(true)
+        .recurse_untracked_dirs(true)
+        .include_ignored(true)
+        .recurse_ignored_dirs(true)
+        .include_unmodified(false)
+        .update_index(true)
+        .show(git2::StatusShow::Workdir);
+    let statuses = swl!(repo.statuses(Some(&mut status_options)))?;
+    for status in statuses.iter().filter(|entry| entry.status().contains(Status::IGNORED)) {
+        let path = status.path().unwrap_or_default();
+        if let Some(remote_path) = remote_paths
+            .iter()
+            .find(|remote_path| paths_overlap(path, remote_path))
+        {
+            return Err(git2::Error::from_str(&format!(
+                "Cannot integrate remote path '{}' because an ignored local path '{}' already exists.",
+                remote_path, path
+            )));
+        }
+    }
+
+    Ok(())
+}
+
+fn checkout_changed_paths(
+    repo: &Repository,
+    paths: &[String],
+) -> Result<(), git2::Error> {
+    if paths.is_empty() {
+        return Ok(());
+    }
+
+    let mut checkout = git2::build::CheckoutBuilder::new();
+    checkout.force();
+    for path in paths {
+        swl!(checkout.path(path))?;
+    }
+    swl!(repo.checkout_head(Some(&mut checkout)))?;
     Ok(())
 }
 
@@ -2644,7 +2751,44 @@ fn pull_changes_priv(
     };
 
     if result.is_none() {
-        return Ok(Some(false));
+        let head = swl!(repo.find_reference("HEAD"))?;
+        let branch_ref = match swl!(head.symbolic_target())? {
+            Some(name) if name.starts_with("refs/heads/") => name.to_string(),
+            _ => return Err(git2::Error::from_str("Could not determine the current branch")),
+        };
+        let branch = branch_ref.trim_start_matches("refs/heads/");
+        let tracking_ref_name = format!("refs/remotes/{}/{}", remote_name, branch);
+        let tracking_ref = match repo.find_reference(&tracking_ref_name) {
+            Ok(reference) => reference,
+            Err(error) if error.code() == ErrorCode::NotFound => return Ok(Some(false)),
+            Err(error) => return Err(error),
+        };
+        let fetch_commit = swl!(repo.reference_to_annotated_commit(&tracking_ref))?;
+        let empty_builder = swl!(repo.treebuilder(None))?;
+        let empty_tree = swl!(repo.find_tree(swl!(empty_builder.write())?))?;
+        let target = swl!(repo.find_commit(fetch_commit.id()))?;
+        let target_tree = swl!(target.tree())?;
+        let changed_paths = swl!(tree_changed_paths(&repo, &empty_tree, &target_tree))?;
+        swl!(ensure_local_changes_do_not_overlap(
+            &repo,
+            &changed_paths,
+            &log_callback
+        ))?;
+        swl!(repo.reference(
+            &branch_ref,
+            fetch_commit.id(),
+            true,
+            &format!("Setting {} to {}", branch, fetch_commit.id()),
+        ))?;
+        swl!(repo.set_head(&branch_ref))?;
+        swl!(checkout_changed_paths(&repo, &changed_paths))?;
+        swl!(update_submodules_priv(
+            &repo,
+            &provider,
+            &credentials,
+            &log_callback
+        ))?;
+        return Ok(Some(true));
     }
 
     let head = result.unwrap();
@@ -2685,45 +2829,7 @@ fn pull_changes_priv(
                     LogType::PullFromRepo,
                     "OK fast forward".to_string(),
                 );
-                if get_staged_file_paths_priv(&repo, &log_callback)?.is_empty()
-                    && get_uncommitted_file_paths_priv(&repo, false, &log_callback)?.is_empty()
-                {
-                    swl!(fast_forward(&repo, &mut r, &fetch_commit, &log_callback))?;
-                    swl!(update_submodules_priv(
-                        &repo,
-                        &provider,
-                        &credentials,
-                        &log_callback
-                    ))?;
-                } else {
-                    _log(
-                        Arc::clone(&log_callback),
-                        LogType::PullFromRepo,
-                        "Uncommitted changes exist!".to_string(),
-                    );
-                    return Ok(Some(false));
-                }
-                return Ok(Some(true));
-            }
-            Err(_) => {
-                _log(
-                    Arc::clone(&log_callback),
-                    LogType::PullFromRepo,
-                    "Err fast forward".to_string(),
-                );
-                swl!(repo.reference(
-                    &refname,
-                    fetch_commit.id(),
-                    true,
-                    &format!("Setting {} to {}", remote_branch, fetch_commit.id()),
-                ))?;
-                swl!(repo.set_head(&refname))?;
-                swl!(repo.checkout_head(Some(
-                    git2::build::CheckoutBuilder::default()
-                        .allow_conflicts(true)
-                        .conflict_style_merge(true)
-                        .force(),
-                )))?;
+                swl!(fast_forward(&repo, &mut r, &fetch_commit, &log_callback))?;
                 swl!(update_submodules_priv(
                     &repo,
                     &provider,
@@ -2732,6 +2838,7 @@ fn pull_changes_priv(
                 ))?;
                 return Ok(Some(true));
             }
+            Err(error) => return Err(error),
         };
     } else if analysis.0.is_normal() {
         _log(
@@ -2739,16 +2846,6 @@ fn pull_changes_priv(
             LogType::PullFromRepo,
             "Pulling changes".to_string(),
         );
-        if !get_staged_file_paths_priv(&repo, &log_callback)?.is_empty()
-            || !get_uncommitted_file_paths_priv(&repo, false, &log_callback)?.is_empty()
-        {
-            _log(
-                Arc::clone(&log_callback),
-                LogType::PullFromRepo,
-                "Uncommitted changes exist, skipping normal merge".to_string(),
-            );
-            return Ok(Some(false));
-        }
         let head_commit = swl!(repo.reference_to_annotated_commit(&repo.head()?))?;
         _log(
             Arc::clone(&log_callback),
@@ -2771,10 +2868,16 @@ fn pull_changes_priv(
             );
 
             return Err(git2::Error::from_str(
-                "Merge conflicts detected during pull. Push your local changes first to trigger the merge conflict UI, then resolve conflicts from there.",
+                "Cannot integrate remote changes because committed histories conflict. Resolve the conflict in GitSync before retrying.",
             ));
         }
         let result_tree = swl!(repo.find_tree(swl!(idx.write_tree_to(&repo))?))?;
+        let changed_paths = swl!(tree_changed_paths(&repo, &local_tree, &result_tree))?;
+        swl!(ensure_local_changes_do_not_overlap(
+            &repo,
+            &changed_paths,
+            &log_callback
+        ))?;
         let msg = format!("Merge: {} into {}", fetch_commit.id(), head_commit.id());
         let sig = swl!(repo.signature())?;
         let local_commit = swl!(repo.find_commit(head_commit.id()))?;
@@ -2789,10 +2892,12 @@ fn pull_changes_priv(
             commit_signing_credentials,
             &log_callback,
         ))?;
-        swl!(repo.checkout_head(None))?;
+        swl!(checkout_changed_paths(&repo, &changed_paths))?;
         return Ok(Some(true));
     } else {
-        return Ok(Some(false));
+        return Err(git2::Error::from_str(
+            "Remote changes could not be integrated safely. Local edits were left in place; retry after checking the repository in GitSync.",
+        ));
     }
 }
 
@@ -2874,6 +2979,7 @@ pub async fn push_changes(
         &provider,
         &credentials,
         commit_signing_credentials,
+        true,
         merge_conflict_callback,
         &log_callback,
     )
@@ -2885,6 +2991,7 @@ fn push_changes_priv(
     provider: &String,
     credentials: &(String, String),
     commit_signing_credentials: Option<(String, String)>,
+    allow_rebase: bool,
     merge_conflict_callback: impl Fn() -> DartFnFuture<()> + Send + Sync + 'static,
     log_callback: &Arc<impl Fn(LogType, String) -> DartFnFuture<()> + Send + Sync + 'static>,
 ) -> Result<Option<bool>, git2::Error> {
@@ -2972,6 +3079,9 @@ fn push_changes_priv(
             );
         }
         Err(e) if e.code() == ErrorCode::NotFastForward => {
+            if !allow_rebase {
+                return Err(e);
+            }
             _log(
                 Arc::clone(&log_callback),
                 LogType::PushToRepo,
@@ -3549,6 +3659,8 @@ pub async fn upload_changes(
     );
     let repo = swl!(Repository::open(&path_string))?;
     set_author(&repo, &author);
+    let previous_head = repo.head().ok().and_then(|head| head.peel_to_commit().ok());
+    let restrict_to_paths = file_paths.is_some();
 
     _log(
         Arc::clone(&log_callback),
@@ -3591,6 +3703,16 @@ pub async fn upload_changes(
     } else {
         uncommitted_file_paths.into_iter().map(|(p, _)| p).collect()
     };
+
+    if restrict_to_paths {
+        let staged_paths = get_staged_file_paths_priv(&repo, &log_callback)?;
+        if let Some((path, _)) = staged_paths.iter().find(|(path, _)| !paths.contains(path)) {
+            return Err(git2::Error::from_str(&format!(
+                "Cannot sync the planner page while another file is staged: {}",
+                path
+            )));
+        }
+    }
 
     match index.add_all(paths.iter(), git2::IndexAddOption::DEFAULT, None) {
         Ok(_) => {}
@@ -3680,15 +3802,24 @@ pub async fn upload_changes(
         "Added Files to Stage (optional)".to_string(),
     );
 
-    push_changes_priv(
+    let push_result = push_changes_priv(
         &repo,
         &remote_name,
         &provider,
         &credentials,
         commit_signing_credentials,
+        !restrict_to_paths,
         merge_conflict_callback,
         &log_callback,
-    )
+    );
+
+    if restrict_to_paths && should_commit && !matches!(&push_result, Ok(Some(true))) {
+        if let Some(parent) = previous_head {
+            swl!(repo.reset(parent.as_object(), ResetType::Soft, None))?;
+        }
+    }
+
+    push_result
 }
 
 pub async fn force_pull(
@@ -4347,17 +4478,20 @@ fn get_staged_file_paths_priv(
             continue;
         }
 
-        match status {
-            Status::INDEX_MODIFIED => {
-                file_paths.push((path.to_string(), 1));
-            }
-            Status::INDEX_DELETED => {
-                file_paths.push((path.to_string(), 2));
-            }
-            Status::INDEX_NEW => {
-                file_paths.push((path.to_string(), 3));
-            }
-            _ => {}
+        let index_changes = Status::INDEX_NEW
+            | Status::INDEX_MODIFIED
+            | Status::INDEX_DELETED
+            | Status::INDEX_RENAMED
+            | Status::INDEX_TYPECHANGE;
+        if status.intersects(index_changes) {
+            let kind = if status.contains(Status::INDEX_DELETED) {
+                2
+            } else if status.contains(Status::INDEX_NEW) {
+                3
+            } else {
+                1
+            };
+            file_paths.push((path.to_string(), kind));
         }
     }
 
@@ -4427,17 +4561,21 @@ fn get_uncommitted_file_paths_priv(
             continue;
         }
 
-        match status {
-            Status::WT_MODIFIED => {
-                file_paths.push((path.to_string(), 1)); // Change
-            }
-            Status::WT_DELETED => {
-                file_paths.push((path.to_string(), 2)); // Deletion
-            }
-            Status::WT_NEW => {
-                file_paths.push((path.to_string(), 3)); // Addition
-            }
-            _ => {}
+        let workdir_changes = Status::WT_NEW
+            | Status::WT_MODIFIED
+            | Status::WT_DELETED
+            | Status::WT_TYPECHANGE
+            | Status::WT_RENAMED
+            | Status::WT_UNREADABLE;
+        if status.intersects(workdir_changes) {
+            let kind = if status.contains(Status::WT_DELETED) {
+                2
+            } else if status.contains(Status::WT_NEW) {
+                3
+            } else {
+                1
+            };
+            file_paths.push((path.to_string(), kind));
         }
     }
 
@@ -5575,4 +5713,3 @@ pub async fn squash_commits(
 
     Ok(())
 }
-
